@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Administrador Vida Libre</title>
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+:root {
+  --bg: #eef2f0; --surface: #ffffff; --fg: #14211c; --muted: #5b6b64; --line: #d9e1dd;
+  --accent: #0f7a52; --accent-fg: #ffffff; --accent-soft: #e0f2ea; --danger: #b3261e;
+  --green: #1b8f3a; --orange: #f26200;
+  --shadow: 0 1px 2px rgba(20,33,28,.08), 0 6px 18px rgba(20,33,28,.06);
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f1714; --surface: #17211d; --fg: #e8efec; --muted: #9fb0a8; --line: #2a3832;
+    --accent: #3ccf91; --accent-fg: #06281a; --accent-soft: #163a2b; --danger: #ff8a80;
+    --green: #4fd36f; --orange: #ff8a3d; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.3); color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.45;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(32px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.wrap { max-width: 520px; margin-inline: auto; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-block: 6px; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand img { width: 40px; height: auto; display: block; flex: none; }
+.brand b { font-family: var(--font-display); font-size: 1.05rem; }
+.brand b .v { font-family: "Dancing Script", cursive; color: var(--green); font-size: 1.3rem; }
+.brand b .l { color: var(--orange); }
+.brand small { display: block; color: var(--muted); font-size: .75rem; }
+h2 { font-family: var(--font-display); font-size: 1.05rem; margin: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.f { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: .85rem; }
+input[type=text], input[type=password], input[type=tel], textarea {
+  font: 400 1rem var(--font-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
+textarea { resize: vertical; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 12px;
+  padding: 12px 18px; font: 600 .95rem var(--font-body); cursor: pointer; min-height: 46px; text-decoration: none; }
+.btn.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+.btn.danger { color: var(--danger); }
+.btn.small { min-height: 38px; padding: 8px 12px; font-size: .85rem; }
+.btn[disabled] { opacity: .5; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, label:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.savebar { position: sticky; top: 0; z-index: 5; background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.savebar .row1 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.status { margin: 0; font-size: .82rem; color: var(--muted); min-height: 1.2em; }
+.status.bad { color: var(--danger); font-weight: 600; }
+.status.ok { color: var(--accent); font-weight: 600; }
+.status.warn { color: var(--orange); font-weight: 600; }
+.note { color: var(--muted); font-size: .82rem; margin: 0; }
+.edhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mv { display: flex; gap: 6px; }
+.mv button { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; font-size: 1rem; }
+.mv button[disabled] { opacity: .4; cursor: default; }
+.thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.thumb { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb button { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(0,0,0,.65); color: #fff; font-size: 1rem; cursor: pointer; }
+.addfile { position: relative; cursor: pointer; width: fit-content; }
+.addfile input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.login { margin-top: 12vh; text-align: center; align-items: stretch; }
+.login .brand { justify-content: center; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.row .btn { flex: 1 1 150px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style></head>
+<body>
+<div id="app" class="wrap"></div>
+<script>
+var app = document.getElementById("app");
+var PW_KEY = "vl-admin-pw";
+var pw = "", cfg = null, dirty = false, busy = false, msg = "", msgKind = "", confirmId = null, loginErr = "", loading = false, rcpt = "";
+var sendMsg = "¡Hola! Te comparto el catálogo de Vida Libre. Elegí tus productos, completá tus datos y enviame el pedido.";
+
+function digits(s) { return String(s == null ? "" : s).replace(/\D/g, ""); }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function okImg(s) { return typeof s === "string" && (s.indexOf("data:image/") === 0 || s.indexOf("/api/img?") === 0); }
+function byId(id) { return cfg.products.filter(function (p) { return String(p.id) === String(id); })[0]; }
+function nextId() { return cfg.products.reduce(function (m, p) { return Math.max(m, p.id); }, 0) + 1; }
+function catalogUrl() { return location.origin + "/"; }
+
+async function api(path, opts) {
+  var r = await fetch(path, opts);
+  var body = null; try { body = await r.json(); } catch (e) {}
+  if (!r.ok) { var err = new Error((body && body.error) || "Error " + r.status); err.status = r.status; throw err; }
+  return body;
+}
+function takeCatalog(d) {
+  cfg = { admin: digits(d.admin), products: (d.products || []).map(function (p) {
+    return { id: p.id, name: p.name || "", desc: p.desc || "", price: p.price || 0, old: p.old || 0, offer: p.offer || "", imgs: (p.imgs || []).filter(okImg).slice(0, 3) };
+  }) };
+}
+async function enter(password) {
+  loginErr = "";
+  try {
+    await api("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: password }) });
+    pw = password; try { sessionStorage.setItem(PW_KEY, pw); } catch (e) {}
+    loading = true; render();
+    takeCatalog(await api("/api/catalog", { cache: "no-store" }));
+    loading = false; dirty = false; msg = ""; msgKind = ""; render();
+  } catch (e) {
+    loading = false; pw = ""; cfg = null; try { sessionStorage.removeItem(PW_KEY); } catch (e2) {}
+    loginErr = e.status === 401 ? "Contraseña incorrecta." : e.message; render();
+  }
+}
+
+function brandHtml(sub) {
+  return '<div class="brand"><img src="/logo.png" alt=""><div><b><span class="v">Vida</span> <span class="l">Libre</span></b><small>' + sub + "</small></div></div>";
+}
+function loginHtml() {
+  return '<section class="card login">' + brandHtml("Administrador") + "<h2>Ingresar</h2>" +
+    '<label class="f" for="pw">Contraseña<input type="password" id="pw" autocomplete="current-password"></label>' +
+    '<p class="status bad" role="status">' + esc(loginErr) + "</p>" +
+    '<button class="btn" type="button" data-act="login">Entrar</button></section>';
+}
+function editorCard(p, i, n) {
+  var thumbs = p.imgs.map(function (s, k) {
+    return '<div class="thumb"><img src="' + esc(s) + '" alt="Foto ' + (k + 1) + '"><button type="button" data-act="rmimg" data-pid="' + p.id + '" data-i="' + k + '" aria-label="Quitar foto">×</button></div>';
+  }).join("");
+  var add = p.imgs.length < 3 ? '<label class="btn ghost small addfile" for="ph' + p.id + '">+ Agregar fotos<input type="file" accept="image/*" multiple id="ph' + p.id + '" data-pid="' + p.id + '"></label>' : "";
+  var del = confirmId === p.id
+    ? '<button type="button" class="btn danger small" data-act="del" data-pid="' + p.id + '">Sí, eliminar este producto</button>'
+    : '<button type="button" class="btn ghost danger small" data-act="del" data-pid="' + p.id + '">Eliminar producto</button>';
+  return '<article class="card"><div class="edhead"><h2>Producto ' + (i + 1) + '</h2><div class="mv"><button type="button" data-act="up" data-pid="' + p.id + '" aria-label="Subir"' + (i === 0 ? " disabled" : "") + '>↑</button><button type="button" data-act="down" data-pid="' + p.id + '" aria-label="Bajar"' + (i === n - 1 ? " disabled" : "") + ">↓</button></div></div>" +
+    '<label class="f" for="n' + p.id + '">Título del producto<input type="text" id="n' + p.id + '" data-field="name" data-pid="' + p.id + '" value="' + esc(p.name) + '"></label>' +
+    '<label class="f" for="d' + p.id + '">Descripción<textarea id="d' + p.id + '" rows="3" data-field="desc" data-pid="' + p.id + '">' + esc(p.desc) + "</textarea></label>" +
+    '<div class="two"><label class="f" for="p' + p.id + '">Precio (Gs.)<input type="text" inputmode="numeric" id="p' + p.id + '" data-field="price" data-pid="' + p.id + '" value="' + (p.price || "") + '" placeholder="150000"></label>' +
+    '<label class="f" for="o' + p.id + '">Precio anterior (opcional)<input type="text" inputmode="numeric" id="o' + p.id + '" data-field="old" data-pid="' + p.id + '" value="' + (p.old || "") + '" placeholder="180000"></label></div>' +
+    '<label class="f" for="f' + p.id + '">Oferta o descuento (opcional)<input type="text" id="f' + p.id + '" data-field="offer" data-pid="' + p.id + '" value="' + esc(p.offer) + '" placeholder="Ej: 2x1 hasta el domingo"></label>' +
+    '<div><p class="note" style="margin-bottom:6px">Fotos (hasta 3)</p><div class="thumbs">' + thumbs + "</div></div>" + add + del + "</article>";
+}
+function appHtml() {
+  var h = '<div class="top">' + brandHtml("Administrador") + '<button class="btn ghost small" type="button" data-act="logout">Salir</button></div>' +
+    '<div class="savebar"><div class="row1"><strong>Catálogo</strong><button class="btn small" type="button" id="saveBtn" data-act="save">Guardar y publicar</button></div><p class="status" id="status" role="status"></p></div>' +
+    '<section class="card"><h2>Pedidos por WhatsApp</h2><label class="f" for="admin">WhatsApp que recibe los pedidos<input type="tel" id="admin" data-cfg="admin" value="' + esc(cfg.admin) + '"></label>' +
+    '<p class="note" id="adminHint">Los pedidos llegan a +' + esc(digits(cfg.admin)) + ". Usá el código de país, por ejemplo 595.</p></section>" +
+    cfg.products.map(function (p, i) { return editorCard(p, i, cfg.products.length); }).join("") +
+    '<button class="btn" type="button" data-act="add">+ Agregar producto</button>' +
+    '<section class="card"><h2>Enviar catálogo por WhatsApp</h2><p class="note">Enlace de tu catálogo: <b>' + esc(catalogUrl()) + '</b></p>' +
+    '<label class="f" for="rcpt">WhatsApp del destinatario<input type="tel" id="rcpt" data-cfg="rcpt" value="' + esc(rcpt) + '" placeholder="595981123456"></label>' +
+    '<label class="f" for="smsg">Mensaje<textarea id="smsg" rows="3" data-cfg="sendMsg">' + esc(sendMsg) + "</textarea></label>" +
+    '<a class="btn" id="sendcat" data-act="sendcat" href="#" target="_blank" rel="noopener">Enviar catálogo</a>' +
+    '<p class="status" id="sstatus" role="status"></p>' +
+    '<a class="btn ghost" href="/" target="_blank" rel="noopener">Ver el catálogo como cliente</a></section>';
+  return h;
+}
+function render() {
+  if (loading) { app.innerHTML = '<section class="card login">' + brandHtml("Administrador") + '<p class="note">Cargando…</p></section>'; return; }
+  if (!cfg) { app.innerHTML = loginHtml(); var el = document.getElementById("pw"); if (el) el.focus(); return; }
+  app.innerHTML = appHtml();
+  updateBar(); updateSend();
+}
+function updateBar() {
+  var b = document.getElementById("saveBtn"), s = document.getElementById("status");
+  if (!b || !s) return;
+  b.disabled = busy || !dirty;
+  s.textContent = msg || (dirty ? "Hay cambios sin publicar. Los clientes no los ven hasta que toques Guardar y publicar." : "Todo publicado. Los clientes ven este catálogo.");
+  s.className = "status " + (msgKind || (dirty ? "warn" : ""));
+}
+function markDirty() { dirty = true; msg = ""; msgKind = ""; updateBar(); }
+
+function validate() {
+  var a = digits(cfg.admin);
+  if (a.charAt(0) === "0") a = "595" + a.slice(1);
+  cfg.admin = a;
+  var el = document.getElementById("admin"); if (el) el.value = a;
+  if (a.length < 9 || a.length > 15) return "Revisá el número de WhatsApp: usá el código de país, por ejemplo 595981123456.";
+  for (var i = 0; i < cfg.products.length; i++) {
+    if (!cfg.products[i].name.trim()) return "El producto " + (i + 1) + " no tiene título.";
+    if (!(cfg.products[i].price > 0)) return "El producto " + (i + 1) + " no tiene precio.";
+  }
+  return "";
+}
+async function save() {
+  if (busy) return;
+  var err = validate();
+  if (err) { msg = err; msgKind = "bad"; updateBar(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+  busy = true; msg = "Publicando…"; msgKind = ""; updateBar();
+  try {
+    var d = await api("/api/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: pw, admin: cfg.admin, products: cfg.products }) });
+    takeCatalog(d); dirty = false; busy = false; msg = "Publicado. Los clientes ya ven los cambios."; msgKind = "ok"; render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } catch (e) {
+    busy = false;
+    if (e.status === 401) { cfg = null; pw = ""; loginErr = "La sesión venció. Ingresá de nuevo (tus cambios sin publicar se perdieron)."; render(); return; }
+    msg = e.message + (e.status === 413 ? " Las fotos pesan demasiado: publicá de a pocos productos." : ""); msgKind = "bad"; updateBar();
+  }
+}
+
+function shrink(file) {
+  return new Promise(function (res, rej) {
+    var url = URL.createObjectURL(file), im = new Image();
+    im.onload = function () {
+      var s = Math.min(1, 640 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.7));
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); rej(new Error("img")); };
+    im.src = url;
+  });
+}
+async function addPhotos(p, files) {
+  var list = Array.prototype.slice.call(files, 0, Math.max(0, 3 - p.imgs.length)), bad = false;
+  msg = "Preparando fotos…"; msgKind = ""; updateBar();
+  for (var i = 0; i < list.length; i++) { try { p.imgs.push(await shrink(list[i])); } catch (e) { bad = true; } }
+  dirty = true; msg = bad ? "No se pudo leer una de las fotos." : ""; msgKind = bad ? "bad" : "";
+  render();
+}
+function sendLink() {
+  var n = digits(rcpt);
+  if (n.charAt(0) === "0") n = "595" + n.slice(1);
+  if (n.length < 9 || n.length > 15) return { err: "Escribí el WhatsApp del destinatario con código de país, por ejemplo 595981123456." };
+  return { href: "https://wa.me/" + n + "?text=" + encodeURIComponent(sendMsg.trim() + "\n\n" + catalogUrl()) };
+}
+function updateSend() { var el = document.getElementById("sendcat"); if (el) el.setAttribute("href", sendLink().href || "#"); }
+
+app.addEventListener("input", function (e) {
+  var t = e.target, pid = t.getAttribute("data-pid"), f = t.getAttribute("data-field"), c = t.getAttribute("data-cfg");
+  if (pid && f) {
+    var p = byId(pid); if (!p) return;
+    if (f === "price" || f === "old") p[f] = parseInt(digits(t.value), 10) || 0; else p[f] = t.value;
+    markDirty();
+  } else if (c === "admin") {
+    cfg.admin = t.value; markDirty();
+    var h = document.getElementById("adminHint"); if (h) h.textContent = "Los pedidos llegan a +" + digits(t.value) + ". Usá el código de país, por ejemplo 595.";
+  } else if (c === "rcpt") { rcpt = t.value; updateSend(); }
+  else if (c === "sendMsg") { sendMsg = t.value; updateSend(); }
+});
+app.addEventListener("change", function (e) {
+  var t = e.target;
+  if (t.type === "file" && t.getAttribute("data-pid")) { var p = byId(t.getAttribute("data-pid")); if (p && t.files.length) addPhotos(p, t.files); }
+});
+app.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.id === "pw") enter(e.target.value); });
+app.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-act]"); if (!b) return;
+  var act = b.getAttribute("data-act"), pid = b.getAttribute("data-pid");
+  if (act === "login") { enter(document.getElementById("pw").value); }
+  else if (act === "logout") { cfg = null; pw = ""; try { sessionStorage.removeItem(PW_KEY); } catch (er) {} render(); }
+  else if (act === "save") { save(); }
+  else if (act === "add") {
+    cfg.products.push({ id: nextId(), name: "", desc: "", price: 0, old: 0, offer: "", imgs: [] }); markDirty(); render();
+    var el = document.getElementById("n" + cfg.products[cfg.products.length - 1].id); if (el) { el.focus(); el.scrollIntoView({ block: "center" }); }
+  } else if (act === "del") {
+    var id = +pid;
+    if (confirmId === id) { cfg.products = cfg.products.filter(function (p) { return p.id !== id; }); confirmId = null; dirty = true; msg = ""; msgKind = ""; }
+    else confirmId = id;
+    render();
+  } else if (act === "up" || act === "down") {
+    var i = cfg.products.findIndex(function (p) { return String(p.id) === pid; }), j = act === "up" ? i - 1 : i + 1;
+    if (i > -1 && j > -1 && j < cfg.products.length) { var t = cfg.products[i]; cfg.products[i] = cfg.products[j]; cfg.products[j] = t; dirty = true; msg = ""; msgKind = ""; render(); }
+  } else if (act === "rmimg") {
+    var pr = byId(pid); if (pr) { pr.imgs.splice(+b.getAttribute("data-i"), 1); dirty = true; msg = ""; msgKind = ""; render(); }
+  } else if (act === "sendcat") {
+    var r = sendLink(), st = document.getElementById("sstatus");
+    if (r.err) { e.preventDefault(); st.textContent = r.err; st.className = "status bad"; }
+    else { st.textContent = "Se abrió WhatsApp con el mensaje listo para enviar."; st.className = "status ok"; }
+  }
+});
+window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+(function () { var saved = ""; try { saved = sessionStorage.getItem(PW_KEY) || ""; } catch (e) {} if (saved) enter(saved); else render(); })();
+</script>
+</body></html>
