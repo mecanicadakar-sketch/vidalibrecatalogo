@@ -3,9 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>Administrador Vida Libre</title>
-<link rel="icon" href="/logo.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<title>Panel del comercio</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
 :root {
   --bg: #eef2f0; --surface: #ffffff; --fg: #14211c; --muted: #5b6b64; --line: #d9e1dd;
@@ -28,9 +27,15 @@ body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--fo
 .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-block: 6px; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand img { width: 40px; height: auto; display: block; flex: none; }
-.brand b { font-family: var(--font-display); font-size: 1.05rem; }
-.brand b .v { font-family: "Dancing Script", cursive; color: var(--green); font-size: 1.3rem; }
-.brand b .l { color: var(--orange); }
+.brand b { font-family: var(--font-display); font-size: 1.05rem; overflow-wrap: anywhere; }
+.brand .mono { width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; font: 700 1.1rem var(--font-display); }
+.logoRow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.logoPrev { width: 64px; height: 64px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); display: grid; place-items: center; overflow: hidden; }
+.logoPrev img { width: 100%; height: 100%; object-fit: contain; }
+input[type=color] { width: 56px; height: 44px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); cursor: pointer; }
+.colorRow { display: flex; align-items: center; gap: 10px; }
+.check { display: flex; align-items: center; gap: 10px; font-weight: 600; min-height: 44px; }
+.check input { width: 22px; height: 22px; accent-color: var(--accent); }
 .brand small { display: block; color: var(--muted); font-size: .75rem; }
 h2 { font-family: var(--font-display); font-size: 1.05rem; margin: 0; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -73,16 +78,16 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 <div id="app" class="wrap"></div>
 <script>
 var app = document.getElementById("app");
-var PW_KEY = "vl-admin-pw";
-var pw = "", cfg = null, dirty = false, busy = false, msg = "", msgKind = "", confirmId = null, loginErr = "", loading = false, rcpt = "";
-var sendMsg = "¡Hola! Te comparto el catálogo de Vida Libre. Elegí tus productos, completá tus datos y enviame el pedido.";
+var PW_KEY = "vl-admin-pw", SLUG_KEY = "vl-admin-slug";
+var lastSlug = "", slug = "", pw = "", cfg = null, dirty = false, busy = false, msg = "", msgKind = "", confirmId = null, loginErr = "", loading = false, rcpt = "";
+var sendMsg = "";
 
 function digits(s) { return String(s == null ? "" : s).replace(/\D/g, ""); }
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 function okImg(s) { return typeof s === "string" && (s.indexOf("data:image/") === 0 || s.indexOf("/api/img?") === 0); }
 function byId(id) { return cfg.products.filter(function (p) { return String(p.id) === String(id); })[0]; }
 function nextId() { return cfg.products.reduce(function (m, p) { return Math.max(m, p.id); }, 0) + 1; }
-function catalogUrl() { return location.origin + "/"; }
+function catalogUrl() { return location.origin + "/c/" + slug; }
 
 async function api(path, opts) {
   var r = await fetch(path, opts);
@@ -91,30 +96,40 @@ async function api(path, opts) {
   return body;
 }
 function takeCatalog(d) {
-  cfg = { admin: digits(d.admin), products: (d.products || []).map(function (p) {
-    return { id: p.id, name: p.name || "", desc: p.desc || "", price: p.price || 0, old: p.old || 0, offer: p.offer || "", imgs: (p.imgs || []).filter(okImg).slice(0, 3) };
-  }) };
+  cfg = {
+    name: d.name || "", color: d.color || "#0f7a52", admin: digits(d.admin), logo: d.logo || "", logoData: "", removeLogo: false,
+    subtitle: d.subtitle || "Catálogo", welcome: d.welcome || "", currency: d.currency || "Gs.", orderTitle: d.orderTitle || "Nuevo pedido", billing: d.billing !== false, newPassword: "",
+    products: (d.products || []).map(function (p) {
+      return { id: p.id, name: p.name || "", desc: p.desc || "", price: p.price || 0, old: p.old || 0, offer: p.offer || "", imgs: (p.imgs || []).filter(okImg).slice(0, 3) };
+    })
+  };
 }
-async function enter(password) {
+async function enter(shopSlug, password) {
   loginErr = "";
+  shopSlug = String(shopSlug || "").toLowerCase().trim(); lastSlug = shopSlug;
   try {
-    await api("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: password }) });
-    pw = password; try { sessionStorage.setItem(PW_KEY, pw); } catch (e) {}
+    await api("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: shopSlug, password: password }) });
+    slug = shopSlug; pw = password; try { sessionStorage.setItem(PW_KEY, pw); sessionStorage.setItem(SLUG_KEY, slug); localStorage.setItem(SLUG_KEY, slug); } catch (e) {}
     loading = true; render();
-    takeCatalog(await api("/api/catalog", { cache: "no-store" }));
+    takeCatalog(await api("/api/catalog?c=" + encodeURIComponent(slug), { cache: "no-store" }));
+    sendMsg = "¡Hola! Te comparto el catálogo de " + cfg.name + ". Elegí tus productos, completá tus datos y enviame el pedido.";
     loading = false; dirty = false; msg = ""; msgKind = ""; render();
   } catch (e) {
     loading = false; pw = ""; cfg = null; try { sessionStorage.removeItem(PW_KEY); } catch (e2) {}
-    loginErr = e.status === 401 ? "Contraseña incorrecta." : e.message; render();
+    loginErr = e.message; render();
   }
 }
 
 function brandHtml(sub) {
-  return '<div class="brand"><img src="/logo.png" alt=""><div><b><span class="v">Vida</span> <span class="l">Libre</span></b><small>' + sub + "</small></div></div>";
+  var logo = cfg && cfg.logoData ? cfg.logoData : (cfg && !cfg.removeLogo ? cfg.logo : "");
+  var mark = logo ? '<img src="' + esc(logo) + '" alt="">' : '<span class="mono" aria-hidden="true">' + esc(((cfg && cfg.name) || "P").charAt(0).toUpperCase()) + "</span>";
+  return '<div class="brand">' + mark + "<div><b>" + esc((cfg && cfg.name) || "Panel del comercio") + "</b><small>" + sub + "</small></div></div>";
 }
+function savedSlug() { if (lastSlug) return lastSlug; var s = new URLSearchParams(location.search).get("c") || ""; if (s) return s; try { return localStorage.getItem(SLUG_KEY) || ""; } catch (e) { return ""; } }
 function loginHtml() {
-  return '<section class="card login">' + brandHtml("Administrador") + "<h2>Ingresar</h2>" +
-    '<label class="f" for="pw">Contraseña<input type="password" id="pw" autocomplete="current-password"></label>' +
+  return '<section class="card login"><div class="brand"><div><b>Panel del comercio</b><small>Ingresá con los datos que te dieron</small></div></div><h2>Ingresar</h2>' +
+    '<label class="f" for="slug">Identificador del negocio<input type="text" id="slug" autocapitalize="none" autocomplete="username" value="' + esc(savedSlug()) + '" placeholder="ej: vidalibre"></label>' +
+    '<label class="f" for="pw">Clave<input type="password" id="pw" autocomplete="current-password"></label>' +
     '<p class="status bad" role="status">' + esc(loginErr) + "</p>" +
     '<button class="btn" type="button" data-act="login">Entrar</button></section>';
 }
@@ -134,11 +149,26 @@ function editorCard(p, i, n) {
     '<label class="f" for="f' + p.id + '">Oferta o descuento (opcional)<input type="text" id="f' + p.id + '" data-field="offer" data-pid="' + p.id + '" value="' + esc(p.offer) + '" placeholder="Ej: 2x1 hasta el domingo"></label>' +
     '<div><p class="note" style="margin-bottom:6px">Fotos (hasta 3)</p><div class="thumbs">' + thumbs + "</div></div>" + add + del + "</article>";
 }
+function logoPrev() {
+  var l = cfg.logoData ? cfg.logoData : (cfg.removeLogo ? "" : cfg.logo);
+  return l ? '<img src="' + esc(l) + '" alt="Logo actual">' : '<span class="note">Sin logo</span>';
+}
 function appHtml() {
   var h = '<div class="top">' + brandHtml("Administrador") + '<button class="btn ghost small" type="button" data-act="logout">Salir</button></div>' +
-    '<div class="savebar"><div class="row1"><strong>Catálogo</strong><button class="btn small" type="button" id="saveBtn" data-act="save">Guardar y publicar</button></div><p class="status" id="status" role="status"></p></div>' +
-    '<section class="card"><h2>Pedidos por WhatsApp</h2><label class="f" for="admin">WhatsApp que recibe los pedidos<input type="tel" id="admin" data-cfg="admin" value="' + esc(cfg.admin) + '"></label>' +
-    '<p class="note" id="adminHint">Los pedidos llegan a +' + esc(digits(cfg.admin)) + ". Usá el código de país, por ejemplo 595.</p></section>" +
+    '<div class="savebar"><div class="row1"><strong>Mi catálogo</strong><button class="btn small" type="button" id="saveBtn" data-act="save">Guardar y publicar</button></div><p class="status" id="status" role="status"></p></div>' +
+    '<section class="card"><h2>Mi negocio</h2>' +
+    '<label class="f" for="bname">Nombre del negocio<input type="text" id="bname" data-cfg="name" maxlength="60" value="' + esc(cfg.name) + '"></label>' +
+    '<div class="f">Logo<div class="logoRow"><div class="logoPrev">' + logoPrev() + '</div><label class="btn ghost small addfile" for="logoFile">Cambiar logo<input type="file" accept="image/*" id="logoFile"></label>' + ((cfg.logo && !cfg.removeLogo) || cfg.logoData ? '<button class="btn ghost small" type="button" data-act="rmlogo">Quitar logo</button>' : "") + '</div></div>' +
+    '<div class="f">Color principal<div class="colorRow"><input type="color" id="color" data-cfg="color" value="' + esc(cfg.color) + '" aria-label="Color principal"><span class="note">Se usa en botones y detalles del catálogo.</span></div></div>' +
+    '<label class="f" for="admin">WhatsApp que recibe los pedidos<input type="tel" id="admin" data-cfg="admin" value="' + esc(cfg.admin) + '"></label>' +
+    '<p class="note" id="adminHint">Los pedidos llegan a +' + esc(digits(cfg.admin)) + ". Usá el código de país, por ejemplo 595.</p>" +
+    '<label class="f" for="npw">Cambiar mi clave (opcional)<input type="password" id="npw" data-cfg="newPassword" autocomplete="new-password" placeholder="Mínimo 6 caracteres" value="' + esc(cfg.newPassword) + '"></label></section>' +
+    '<section class="card"><h2>Textos del catálogo</h2>' +
+    '<label class="f" for="sub">Texto debajo del nombre<input type="text" id="sub" data-cfg="subtitle" maxlength="30" value="' + esc(cfg.subtitle) + '" placeholder="Catálogo"></label>' +
+    '<label class="f" for="wel">Mensaje de bienvenida<textarea id="wel" rows="2" data-cfg="welcome" maxlength="220" placeholder="Marcá lo que querés y enviá tu pedido por WhatsApp.">' + esc(cfg.welcome) + '</textarea></label>' +
+    '<div class="two"><label class="f" for="cur">Moneda<input type="text" id="cur" data-cfg="currency" maxlength="8" value="' + esc(cfg.currency) + '" placeholder="Gs."></label>' +
+    '<label class="f" for="ot">Título del pedido<input type="text" id="ot" data-cfg="orderTitle" maxlength="40" value="' + esc(cfg.orderTitle) + '" placeholder="Nuevo pedido"></label></div>' +
+    '<label class="check" for="bill"><input type="checkbox" id="bill" data-cfg="billing"' + (cfg.billing ? " checked" : "") + '> Pedir datos para la factura (nombre y RUC o C.I.)</label></section>' +
     cfg.products.map(function (p, i) { return editorCard(p, i, cfg.products.length); }).join("") +
     '<button class="btn" type="button" data-act="add">+ Agregar producto</button>' +
     '<section class="card"><h2>Enviar catálogo por WhatsApp</h2><p class="note">Enlace de tu catálogo: <b>' + esc(catalogUrl()) + '</b></p>' +
@@ -170,6 +200,8 @@ function validate() {
   cfg.admin = a;
   var el = document.getElementById("admin"); if (el) el.value = a;
   if (a.length < 9 || a.length > 15) return "Revisá el número de WhatsApp: usá el código de país, por ejemplo 595981123456.";
+  if (cfg.name.trim().length < 2) return "Escribí el nombre del negocio.";
+  if (cfg.newPassword && cfg.newPassword.length < 6) return "La clave nueva debe tener al menos 6 caracteres.";
   for (var i = 0; i < cfg.products.length; i++) {
     if (!cfg.products[i].name.trim()) return "El producto " + (i + 1) + " no tiene título.";
     if (!(cfg.products[i].price > 0)) return "El producto " + (i + 1) + " no tiene precio.";
@@ -182,12 +214,13 @@ async function save() {
   if (err) { msg = err; msgKind = "bad"; updateBar(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
   busy = true; msg = "Publicando…"; msgKind = ""; updateBar();
   try {
-    var d = await api("/api/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: pw, admin: cfg.admin, products: cfg.products }) });
+    var d = await api("/api/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, settings: { name: cfg.name, color: cfg.color, admin: cfg.admin, subtitle: cfg.subtitle, welcome: cfg.welcome, currency: cfg.currency, orderTitle: cfg.orderTitle, billing: cfg.billing, newPassword: cfg.newPassword, logo: cfg.logoData || undefined, removeLogo: cfg.removeLogo && !cfg.logoData }, products: cfg.products }) });
+    if (cfg.newPassword) { pw = cfg.newPassword; try { sessionStorage.setItem(PW_KEY, pw); } catch (e3) {} }
     takeCatalog(d); dirty = false; busy = false; msg = "Publicado. Los clientes ya ven los cambios."; msgKind = "ok"; render();
     window.scrollTo({ top: 0, behavior: "smooth" });
   } catch (e) {
     busy = false;
-    if (e.status === 401) { cfg = null; pw = ""; loginErr = "La sesión venció. Ingresá de nuevo (tus cambios sin publicar se perdieron)."; render(); return; }
+    if (e.status === 401) { cfg = null; pw = ""; loginErr = "La clave cambió o la sesión venció. Ingresá de nuevo (tus cambios sin publicar se perdieron)."; render(); return; }
     msg = e.message + (e.status === 413 ? " Las fotos pesan demasiado: publicá de a pocos productos." : ""); msgKind = "bad"; updateBar();
   }
 }
@@ -204,6 +237,28 @@ function shrink(file) {
     im.onerror = function () { URL.revokeObjectURL(url); rej(new Error("img")); };
     im.src = url;
   });
+}
+async function shrinkLogo(file) {
+  return new Promise(function (res, rej) {
+    var url = URL.createObjectURL(file), im = new Image();
+    im.onload = function () {
+      function enc(max) {
+        var s = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        return c.toDataURL("image/png");
+      }
+      var out = enc(256); if (out.length > 300000) out = enc(160);
+      URL.revokeObjectURL(url); out.length > 340000 ? rej(new Error("big")) : res(out);
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); rej(new Error("img")); };
+    im.src = url;
+  });
+}
+async function setLogo(file) {
+  try { cfg.logoData = await shrinkLogo(file); cfg.removeLogo = false; dirty = true; msg = ""; msgKind = ""; }
+  catch (e) { msg = "No se pudo usar ese logo. Probá con otra imagen."; msgKind = "bad"; }
+  render();
 }
 async function addPhotos(p, files) {
   var list = Array.prototype.slice.call(files, 0, Math.max(0, 3 - p.imgs.length)), bad = false;
@@ -229,18 +284,24 @@ app.addEventListener("input", function (e) {
   } else if (c === "admin") {
     cfg.admin = t.value; markDirty();
     var h = document.getElementById("adminHint"); if (h) h.textContent = "Los pedidos llegan a +" + digits(t.value) + ". Usá el código de país, por ejemplo 595.";
+  } else if (c === "billing") { cfg.billing = t.checked; markDirty(); }
+  else if (c === "name" || c === "color" || c === "subtitle" || c === "welcome" || c === "currency" || c === "orderTitle" || c === "newPassword") {
+    cfg[c] = t.value; markDirty();
   } else if (c === "rcpt") { rcpt = t.value; updateSend(); }
   else if (c === "sendMsg") { sendMsg = t.value; updateSend(); }
 });
 app.addEventListener("change", function (e) {
   var t = e.target;
+  if (t.id === "logoFile" && t.files.length) { setLogo(t.files[0]); return; }
+  if (t.getAttribute("data-cfg") === "billing") { cfg.billing = t.checked; markDirty(); return; }
   if (t.type === "file" && t.getAttribute("data-pid")) { var p = byId(t.getAttribute("data-pid")); if (p && t.files.length) addPhotos(p, t.files); }
 });
-app.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.id === "pw") enter(e.target.value); });
+app.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.target.id === "pw" || e.target.id === "slug")) enter(document.getElementById("slug").value, document.getElementById("pw").value); });
 app.addEventListener("click", function (e) {
   var b = e.target.closest("[data-act]"); if (!b) return;
   var act = b.getAttribute("data-act"), pid = b.getAttribute("data-pid");
-  if (act === "login") { enter(document.getElementById("pw").value); }
+  if (act === "login") { enter(document.getElementById("slug").value, document.getElementById("pw").value); }
+  else if (act === "rmlogo") { cfg.logoData = ""; cfg.removeLogo = true; markDirty(); render(); }
   else if (act === "logout") { cfg = null; pw = ""; try { sessionStorage.removeItem(PW_KEY); } catch (er) {} render(); }
   else if (act === "save") { save(); }
   else if (act === "add") {
@@ -264,6 +325,6 @@ app.addEventListener("click", function (e) {
 });
 window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
 
-(function () { var saved = ""; try { saved = sessionStorage.getItem(PW_KEY) || ""; } catch (e) {} if (saved) enter(saved); else render(); })();
+(function () { var saved = "", sl = ""; try { saved = sessionStorage.getItem(PW_KEY) || ""; sl = sessionStorage.getItem(SLUG_KEY) || ""; } catch (e) {} if (saved && sl) enter(sl, saved); else render(); })();
 </script>
 </body></html>
