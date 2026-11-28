@@ -40,7 +40,16 @@ input[type=color] { width: 56px; height: 44px; padding: 2px; border: 1px solid v
 h2 { font-family: var(--font-display); font-size: 1.05rem; margin: 0; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .f { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: .85rem; }
-input[type=text], input[type=password], input[type=tel], textarea {
+select { font: 400 1rem var(--font-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
+.tabs { display: flex; gap: 6px; }
+.tabs button { flex: 1; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 10px; padding: 8px; font: 600 .85rem var(--font-body); cursor: pointer; min-height: 42px; }
+.tabs button.cur { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.pill { display: inline-block; border-radius: 99px; padding: 2px 10px; font-size: .75rem; font-weight: 600; background: var(--accent-soft); }
+.lines { margin: 0; padding-left: 18px; font-size: .88rem; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: .88rem; }
+.kv span:nth-child(odd) { color: var(--muted); }
+.kv span { overflow-wrap: anywhere; }
+input[type=text], input[type=password], input[type=tel], input[type=search], textarea {
   font: 400 1rem var(--font-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
 textarea { resize: vertical; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -79,7 +88,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 <script>
 var app = document.getElementById("app");
 var PW_KEY = "vl-admin-pw", SLUG_KEY = "vl-admin-slug";
-var lastSlug = "", slug = "", pw = "", cfg = null, dirty = false, busy = false, msg = "", msgKind = "", confirmId = null, loginErr = "", loading = false, rcpt = "";
+var tab = "cat", ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {} }, openOrder = "", q = "", lastSlug = "", slug = "", pw = "", cfg = null, dirty = false, busy = false, msg = "", msgKind = "", confirmId = null, loginErr = "", loading = false, rcpt = "";
 var sendMsg = "";
 
 function digits(s) { return String(s == null ? "" : s).replace(/\D/g, ""); }
@@ -153,9 +162,49 @@ function logoPrev() {
   var l = cfg.logoData ? cfg.logoData : (cfg.removeLogo ? "" : cfg.logo);
   return l ? '<img src="' + esc(l) + '" alt="Logo actual">' : '<span class="note">Sin logo</span>';
 }
+function fmtMoney(n) { return (cfg.currency || "Gs.") + " " + String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+function fmtDate(ts) { try { return new Date(ts).toLocaleString("es-PY", { dateStyle: "short", timeStyle: "short" }); } catch (e) { return ""; } }
+var STATUS = [["nuevo", "Nuevo"], ["preparando", "Preparando"], ["entregado", "Entregado"], ["cancelado", "Cancelado"]];
+function matches(o, text) { var s = text.toLowerCase().trim(); return !s || JSON.stringify(o).toLowerCase().indexOf(s) > -1; }
+function ordList() {
+  var list = ord.orders.filter(function (o) { return matches({ c: o.code, k: o.cust, b: o.billing }, q); });
+  if (!list.length) return '<p class="note">' + (ord.orders.length ? "No hay pedidos con esa búsqueda." : "Todavía no hay pedidos. Cuando un cliente envíe uno, aparece acá con su código.") + "</p>";
+  return list.map(function (o) {
+    var n = (o.items || []).reduce(function (s, i) { return s + i.qty; }, 0), b = o.billing || {}, open = openOrder === o.code;
+    var detail = open ? '<ul class="lines">' + (o.items || []).map(function (i) { return "<li>" + i.qty + " x " + esc(i.name) + " — " + fmtMoney(i.price * i.qty) + "</li>"; }).join("") + "</ul>" +
+      '<div class="kv"><span>Cliente</span><span>' + esc(o.cust) + " · " + esc(b.name) + "</span><span>RUC / C.I.</span><span>" + esc(b.ruc || "—") + "</span><span>Teléfono</span><span>" + esc(b.tel || "—") + "</span><span>Dirección</span><span>" + esc(b.dir || "—") + "</span><span>Correo</span><span>" + esc(b.mail || "—") + "</span>" + (o.notes ? "<span>Notas</span><span>" + esc(o.notes) + "</span>" : "") + "</div>" +
+      (digits(b.tel) ? '<a class="btn ghost small" target="_blank" rel="noopener" href="https://wa.me/' + (digits(b.tel).charAt(0) === "0" ? "595" + digits(b.tel).slice(1) : digits(b.tel)) + "?text=" + encodeURIComponent("Hola " + (b.name || "") + ", te escribimos por tu pedido " + o.code + ".") + '">Escribir al cliente por WhatsApp</a>' : "") : "";
+    return '<article class="card"><div class="edhead"><h2>' + esc(o.code) + '</h2><span class="note">' + esc(fmtDate(o.created)) + "</span></div>" +
+      "<div><b>" + esc(o.cust) + "</b> · " + esc(b.name || "") + "</div>" +
+      "<div><b>" + fmtMoney(o.total) + "</b> · " + n + (n === 1 ? " unidad" : " unidades") + "</div>" +
+      '<label class="f" for="st' + esc(o.code) + '">Estado<select id="st' + esc(o.code) + '" data-ostatus="' + esc(o.code) + '">' + STATUS.map(function (s) { return '<option value="' + s[0] + '"' + (o.status === s[0] ? " selected" : "") + ">" + s[1] + "</option>"; }).join("") + "</select></label>" +
+      detail + '<button class="btn ghost small" type="button" data-act="toggle" data-code="' + esc(o.code) + '">' + (open ? "Ocultar detalle" : "Ver detalle") + "</button></article>";
+  }).join("");
+}
+function custList() {
+  var list = ord.customers.filter(function (c) { return matches(c, q); });
+  if (!list.length) return '<p class="note">' + (ord.customers.length ? "No hay clientes con esa búsqueda." : "Todavía no hay clientes. Se crean solos cuando alguien envía su primer pedido.") + "</p>";
+  return list.map(function (c) {
+    return '<article class="card"><div class="edhead"><h2>' + esc(c.code) + '</h2><span class="pill">' + c.orders + (c.orders === 1 ? " pedido" : " pedidos") + "</span></div>" +
+      '<div class="kv"><span>Nombre</span><span>' + esc(c.name || "—") + "</span><span>RUC / C.I.</span><span>" + esc(c.ruc || "—") + "</span><span>Teléfono</span><span>" + esc(c.tel || "—") + "</span><span>Dirección</span><span>" + esc(c.dir || "—") + "</span><span>Correo</span><span>" + esc(c.mail || "—") + "</span><span>Último pedido</span><span>" + esc(fmtDate(c.last)) + "</span></div></article>";
+  }).join("");
+}
+function ordersHtml(which) {
+  var h = '<section class="card"><h2>' + (which === "ord" ? "Pedidos" : "Clientes") + "</h2>";
+  if (ord.err) h += '<p class="status bad" role="status">' + esc(ord.err) + "</p>";
+  if (ord.loading) h += '<p class="note">Cargando…</p>';
+  else h += '<p class="note">' + (which === "ord" ? ord.totals.orders || 0 : ord.totals.customers || 0) + " en total. Se muestran los más recientes.</p>" +
+    '<label class="f" for="q">Buscar<input type="search" id="q" value="' + esc(q) + '" placeholder="Código, nombre o RUC"></label>' +
+    '<div class="row"><button class="btn ghost small" type="button" data-act="reload">Actualizar</button><button class="btn ghost small" type="button" data-act="' + (which === "ord" ? "csvo" : "csvc") + '">Descargar para Excel (CSV)</button></div>';
+  return h + "</section>" + (ord.loading ? "" : '<div id="res" style="display:flex;flex-direction:column;gap:14px">' + (which === "ord" ? ordList() : custList()) + "</div>");
+}
 function appHtml() {
-  var h = '<div class="top">' + brandHtml("Administrador") + '<button class="btn ghost small" type="button" data-act="logout">Salir</button></div>' +
-    '<div class="savebar"><div class="row1"><strong>Mi catálogo</strong><button class="btn small" type="button" id="saveBtn" data-act="save">Guardar y publicar</button></div><p class="status" id="status" role="status"></p></div>' +
+  return '<div class="top">' + brandHtml("Administrador") + '<button class="btn ghost small" type="button" data-act="logout">Salir</button></div>' +
+    '<div class="tabs"><button type="button" data-act="tab-cat" class="' + (tab === "cat" ? "cur" : "") + '">Catálogo</button><button type="button" data-act="tab-ord" class="' + (tab === "ord" ? "cur" : "") + '">Pedidos</button><button type="button" data-act="tab-cust" class="' + (tab === "cust" ? "cur" : "") + '">Clientes</button></div>' +
+    (tab === "cat" ? catHtml() : ordersHtml(tab));
+}
+function catHtml() {
+  var h = '<div class="savebar"><div class="row1"><strong>Mi catálogo</strong><button class="btn small" type="button" id="saveBtn" data-act="save">Guardar y publicar</button></div><p class="status" id="status" role="status"></p></div>' +
     '<section class="card"><h2>Mi negocio</h2>' +
     '<label class="f" for="bname">Nombre del negocio<input type="text" id="bname" data-cfg="name" maxlength="60" value="' + esc(cfg.name) + '"></label>' +
     '<div class="f">Logo<div class="logoRow"><div class="logoPrev">' + logoPrev() + '</div><label class="btn ghost small addfile" for="logoFile">Cambiar logo<input type="file" accept="image/*" id="logoFile"></label>' + ((cfg.logo && !cfg.removeLogo) || cfg.logoData ? '<button class="btn ghost small" type="button" data-act="rmlogo">Quitar logo</button>' : "") + '</div></div>' +
@@ -183,7 +232,30 @@ function render() {
   if (loading) { app.innerHTML = '<section class="card login">' + brandHtml("Administrador") + '<p class="note">Cargando…</p></section>'; return; }
   if (!cfg) { app.innerHTML = loginHtml(); var el = document.getElementById("pw"); if (el) el.focus(); return; }
   app.innerHTML = appHtml();
-  updateBar(); updateSend();
+  if (tab === "cat") { updateBar(); updateSend(); }
+}
+async function loadOrders() {
+  ord.loading = true; ord.err = ""; render();
+  try {
+    var d = await api("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, action: "list" }) });
+    ord.orders = d.orders || []; ord.customers = d.customers || []; ord.totals = d.totals || {}; ord.loaded = true;
+  } catch (e) {
+    if (e.status === 401) { cfg = null; pw = ""; loginErr = "La clave cambió o la sesión venció. Ingresá de nuevo."; ord.loading = false; render(); return; }
+    ord.err = e.message;
+  }
+  ord.loading = false; render();
+}
+async function setStatus(code, status) {
+  try {
+    await api("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, action: "status", code: code, status: status }) });
+    ord.orders.forEach(function (o) { if (o.code === code) o.status = status; }); ord.err = "";
+  } catch (e) { ord.err = e.message; render(); }
+}
+function csvCell(v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }
+function downloadCsv(name, rows) {
+  var text = "\uFEFF" + rows.map(function (r) { return r.map(csvCell).join(";"); }).join("\r\n");
+  var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
 }
 function updateBar() {
   var b = document.getElementById("saveBtn"), s = document.getElementById("status");
@@ -276,6 +348,7 @@ function sendLink() {
 function updateSend() { var el = document.getElementById("sendcat"); if (el) el.setAttribute("href", sendLink().href || "#"); }
 
 app.addEventListener("input", function (e) {
+  if (e.target.id === "q") { q = e.target.value; var r = document.getElementById("res"); if (r) r.innerHTML = tab === "ord" ? ordList() : custList(); return; }
   var t = e.target, pid = t.getAttribute("data-pid"), f = t.getAttribute("data-field"), c = t.getAttribute("data-cfg");
   if (pid && f) {
     var p = byId(pid); if (!p) return;
@@ -292,6 +365,7 @@ app.addEventListener("input", function (e) {
 });
 app.addEventListener("change", function (e) {
   var t = e.target;
+  if (t.getAttribute("data-ostatus")) { setStatus(t.getAttribute("data-ostatus"), t.value); return; }
   if (t.id === "logoFile" && t.files.length) { setLogo(t.files[0]); return; }
   if (t.getAttribute("data-cfg") === "billing") { cfg.billing = t.checked; markDirty(); return; }
   if (t.type === "file" && t.getAttribute("data-pid")) { var p = byId(t.getAttribute("data-pid")); if (p && t.files.length) addPhotos(p, t.files); }
@@ -300,9 +374,22 @@ app.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.targe
 app.addEventListener("click", function (e) {
   var b = e.target.closest("[data-act]"); if (!b) return;
   var act = b.getAttribute("data-act"), pid = b.getAttribute("data-pid");
+  if (act === "tab-cat") { tab = "cat"; render(); return; }
+  if (act === "tab-ord" || act === "tab-cust") { tab = act === "tab-ord" ? "ord" : "cust"; q = ""; if (!ord.loaded) loadOrders(); else render(); return; }
+  if (act === "reload") { loadOrders(); return; }
+  if (act === "toggle") { var cd = b.getAttribute("data-code"); openOrder = openOrder === cd ? "" : cd; render(); return; }
+  if (act === "csvo") {
+    downloadCsv("pedidos-" + slug + ".csv", [["Pedido", "Fecha", "Cliente", "Nombre", "RUC/C.I.", "Teléfono", "Total", "Estado", "Productos", "Notas"]].concat(ord.orders.map(function (o) {
+      var bl = o.billing || {}; return [o.code, fmtDate(o.created), o.cust, bl.name, bl.ruc, bl.tel, o.total, o.status, (o.items || []).map(function (i) { return i.qty + " x " + i.name; }).join(" | "), o.notes]; })));
+    return;
+  }
+  if (act === "csvc") {
+    downloadCsv("clientes-" + slug + ".csv", [["Código", "Nombre", "RUC/C.I.", "Teléfono", "Dirección", "Correo", "Pedidos", "Último pedido"]].concat(ord.customers.map(function (c) { return [c.code, c.name, c.ruc, c.tel, c.dir, c.mail, c.orders, fmtDate(c.last)]; })));
+    return;
+  }
   if (act === "login") { enter(document.getElementById("slug").value, document.getElementById("pw").value); }
   else if (act === "rmlogo") { cfg.logoData = ""; cfg.removeLogo = true; markDirty(); render(); }
-  else if (act === "logout") { cfg = null; pw = ""; try { sessionStorage.removeItem(PW_KEY); } catch (er) {} render(); }
+  else if (act === "logout") { cfg = null; pw = ""; tab = "cat"; ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {} }; try { sessionStorage.removeItem(PW_KEY); } catch (er) {} render(); }
   else if (act === "save") { save(); }
   else if (act === "add") {
     cfg.products.push({ id: nextId(), name: "", desc: "", price: 0, old: 0, offer: "", imgs: [] }); markDirty(); render();
