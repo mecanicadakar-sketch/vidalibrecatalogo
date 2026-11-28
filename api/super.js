@@ -1,0 +1,77 @@
+// POST /api/super {password, action, ...}: panel del dueño de la app (alta y baja de negocios).
+const { redis, parse, masterOk, hashPw, newSlugOk, slugOf, sendError, KEY_SHOPS, shopKey, logoKey, metaKey, prodKey } = require("./_lib");
+
+module.exports = async (req, res) => {
+  if (req.method !== "POST") return res.status(405).json({ error: "Método no permitido." });
+  const b = req.body && typeof req.body === "object" ? req.body : {};
+  const ok = masterOk(b.password);
+  if (ok === "NO_PASSWORD") return res.status(500).json({ error: "Falta configurar MASTER_PASSWORD en Vercel." });
+  if (!ok) {
+    await new Promise((r) => setTimeout(r, 700));
+    return res.status(401).json({ error: "Clave incorrecta." });
+  }
+  try {
+    const action = b.action;
+    if (action === "list") return res.status(200).json({ shops: await listShops() });
+
+    if (action === "create") {
+      const slug = String(b.slug || "").toLowerCase().trim();
+      const name = String(b.name || "").trim().slice(0, 60);
+      const pass = String(b.newPassword || "");
+      if (!newSlugOk(slug)) return res.status(400).json({ error: "El identificador debe tener de 2 a 31 letras minúsculas, números o guiones, y no ser una palabra reservada." });
+      if (name.length < 2) return res.status(400).json({ error: "Escribí el nombre del negocio." });
+      if (pass.length < 6) return res.status(400).json({ error: "La clave debe tener al menos 6 caracteres." });
+      const [exists] = await redis([["GET", shopKey(slug)]]);
+      if (exists) return res.status(409).json({ error: "Ya existe un negocio con ese identificador." });
+      const admin = String(b.admin || "").replace(/\D/g, "");
+      const shop = { name, color: "#0f7a52", admin: admin.length >= 9 && admin.length <= 15 ? admin : "", hasLogo: false, lv: 0, pw: hashPw(pass), created: Date.now() };
+      await redis([["SET", shopKey(slug), JSON.stringify(shop)], ["SADD", KEY_SHOPS, slug]]);
+      return res.status(200).json({ shops: await listShops() });
+    }
+
+    const slug = slugOf(b.slug);
+    const [raw] = slug ? await redis([["GET", shopKey(slug)]]) : [null];
+    const shop = parse(raw);
+    if (!shop) return res.status(404).json({ error: "No existe ese negocio." });
+
+    if (action === "update") {
+      const name = String(b.name || "").trim().slice(0, 60);
+      if (name.length < 2) return res.status(400).json({ error: "Escribí el nombre del negocio." });
+      const admin = String(b.admin || "").replace(/\D/g, "");
+      shop.name = name;
+      if (admin.length >= 9 && admin.length <= 15) shop.admin = admin;
+      await redis([["SET", shopKey(slug), JSON.stringify(shop)]]);
+      return res.status(200).json({ shops: await listShops() });
+    }
+    if (action === "reset") {
+      const pass = String(b.newPassword || "");
+      if (pass.length < 6) return res.status(400).json({ error: "La clave debe tener al menos 6 caracteres." });
+      shop.pw = hashPw(pass);
+      await redis([["SET", shopKey(slug), JSON.stringify(shop)]]);
+      return res.status(200).json({ shops: await listShops() });
+    }
+    if (action === "delete") {
+      const [metaRaw] = await redis([["GET", metaKey(slug)]]);
+      const order = (parse(metaRaw) || {}).order || [];
+      const dels = [shopKey(slug), logoKey(slug), metaKey(slug)].concat(order.map((id) => prodKey(slug, id)));
+      await redis([["DEL", ...dels], ["SREM", KEY_SHOPS, slug]]);
+      return res.status(200).json({ shops: await listShops() });
+    }
+    return res.status(400).json({ error: "Acción desconocida." });
+  } catch (e) {
+    return sendError(res, e);
+  }
+};
+
+async function listShops() {
+  const [slugs] = await redis([["SMEMBERS", KEY_SHOPS]]);
+  const list = (slugs || []).slice().sort();
+  if (!list.length) return [];
+  const rows = (await redis([["MGET", ...list.map(shopKey)]]))[0] || [];
+  const out = [];
+  list.forEach((slug, i) => {
+    const s = parse(rows[i]);
+    if (s) out.push({ slug, name: s.name || slug, admin: s.admin || "", color: s.color || "", hasLogo: !!s.hasLogo, created: s.created || 0 });
+  });
+  return out;
+}
