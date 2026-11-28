@@ -158,6 +158,11 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .brand h1 { font-family: var(--font-display); font-size: 1.45rem; line-height: 1.1; margin: 0; overflow-wrap: anywhere; }
 .brand .c { font-weight: 600; font-size: .72rem; letter-spacing: .38em; text-transform: uppercase; color: var(--accent); margin-top: 4px; }
 .retry { margin: 24px auto; display: block; }
+.codes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.codes div { background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.codes small { display: block; color: var(--muted); font-size: .75rem; }
+.codes b { font-family: var(--font-display); font-size: 1.3rem; overflow-wrap: anywhere; }
+.known { margin: 0; color: var(--muted); font-size: .82rem; }
 </style>
 <style id="shopTheme"></style></head>
 <body>
@@ -179,6 +184,8 @@ input[aria-invalid="true"] { border-color: var(--danger); }
     <h3 id="sheetTitle">Tu pedido</h3>
     <ul class="lines" id="lines"></ul>
     <div class="total"><span>Total</span><span id="sheetTotal"></span></div>
+    <div id="formBox" style="display:contents">
+    <p class="known" id="known" hidden></p>
     <h4 class="fh" id="fh">Datos para la factura</h4>
     <label class="f" for="cliente"><span id="lblName">Nombre o razón social *</span><input type="text" id="cliente" autocomplete="name" placeholder="Ej: María Gómez"></label>
     <div id="billBox" style="display:contents">
@@ -190,11 +197,23 @@ input[aria-invalid="true"] { border-color: var(--danger); }
     <label class="f" for="notas">Notas para el pedido (opcional)<textarea id="notas" rows="2" placeholder="Horario de entrega, forma de pago..."></textarea></label>
     <label class="f" for="preview">Mensaje que se enviará<textarea id="preview" rows="9" readonly></textarea></label>
     <div class="actions">
-      <a class="btn" id="send" data-act="send" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
-      <button class="btn ghost" type="button" data-act="copy">Copiar pedido</button>
+      <button class="btn" type="button" id="submit" data-act="submit">Enviar pedido</button>
     </div>
     <p class="toast" id="toast" role="status"></p>
+    <a class="btn ghost" id="plain" href="#" target="_blank" rel="noopener" hidden>Enviar por WhatsApp sin código</a>
     <p class="note" id="sheetNote"></p>
+    </div>
+    <div id="doneBox" hidden>
+      <h4 class="fh">¡Pedido registrado!</h4>
+      <div class="codes"><div><small>Código de pedido</small><b id="oc"></b></div><div><small>Código de cliente</small><b id="cc"></b></div></div>
+      <p class="note">Guardá estos códigos. Tocá el botón para enviar tu pedido por WhatsApp. Es el último paso.</p>
+      <div class="actions">
+        <a class="btn" id="waBtn" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+        <button class="btn ghost" type="button" data-act="copy">Copiar mensaje</button>
+      </div>
+      <p class="toast" id="toast2" role="status"></p>
+      <button class="btn ghost" type="button" data-act="again">Hacer otro pedido</button>
+    </div>
     <button class="btn ghost" type="button" data-act="close">Seguir eligiendo</button>
   </div>
 </div>
@@ -291,10 +310,13 @@ function refresh() {
 }
 
 /* ===== Pedido ===== */
-function orderMessage() {
-  var t = totals(), bill = D.billing !== false, lines = ["*" + (D.orderTitle || "Nuevo pedido") + "*", ""];
+function orderMessage(codes) {
+  var t = totals(), bill = D.billing !== false, title = D.orderTitle || "Nuevo pedido";
+  var lines = ["*" + title + (codes ? " " + codes.order : "") + "*"];
+  if (codes) lines.push("Código de cliente: " + codes.customer);
+  lines.push("");
   Object.keys(sel).forEach(function (k) { var p = byId(k); if (p) lines.push("• " + sel[k] + " x " + p.name + " — " + fmt(sel[k] * p.price)); });
-  lines.push(""); lines.push("*Total: " + fmt(t.total) + "*"); lines.push("");
+  lines.push(""); lines.push("*Total: " + fmt(codes && codes.total != null ? codes.total : t.total) + "*"); lines.push("");
   if (bill) {
     lines.push("*Datos para la factura*");
     lines.push("Nombre / razón social: " + (val("cliente") || "—"));
@@ -326,9 +348,48 @@ function buildSheet() {
   document.getElementById("sheetTotal").textContent = fmt(t.total);
   var m = orderMessage();
   document.getElementById("preview").value = m;
-  document.getElementById("send").href = "https://wa.me/" + digits(D.admin) + "?text=" + encodeURIComponent(m);
+  document.getElementById("plain").href = "https://wa.me/" + digits(D.admin) + "?text=" + encodeURIComponent(m);
 }
 
+/* ===== Cliente recordado y registro del pedido ===== */
+var finalMsg = "";
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function deviceId() { var d = lsGet("vl-dev"); if (!d) { d = Math.random().toString(36).slice(2) + Date.now().toString(36); lsSet("vl-dev", d); } return d; }
+function remembered() { try { return JSON.parse(lsGet("vl-c-" + SLUG) || "null"); } catch (e) { return null; } }
+function prefill() {
+  var r = remembered(); if (!r) return;
+  [["cliente", "name"], ["ruc", "ruc"], ["tel", "tel"], ["dir", "dir"], ["mail", "mail"]].forEach(function (p) {
+    var el = document.getElementById(p[0]); if (el && !el.value && r[p[1]]) el.value = r[p[1]];
+  });
+  var k = document.getElementById("known");
+  if (r.code) { k.hidden = false; k.textContent = "Tu código de cliente: " + r.code; }
+}
+function showForm() { document.getElementById("formBox").hidden = false; document.getElementById("doneBox").hidden = true; }
+async function submitOrder() {
+  if (!billingOk()) return;
+  var btn = document.getElementById("submit"), toast = document.getElementById("toast"), plain = document.getElementById("plain");
+  btn.disabled = true; btn.textContent = "Enviando…"; plain.hidden = true;
+  var customer = { name: val("cliente"), ruc: val("ruc"), tel: val("tel"), dir: val("dir"), mail: val("mail") };
+  try {
+    var r = await fetch("/api/order", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ c: SLUG, items: Object.keys(sel).map(function (k) { return { id: +k, qty: sel[k] }; }), customer: customer, notes: val("notas"), device: deviceId() }) });
+    var d = {}; try { d = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error(d.error || "No se pudo registrar el pedido.");
+    lsSet("vl-c-" + SLUG, JSON.stringify(Object.assign({ code: d.customerCode }, customer)));
+    finalMsg = orderMessage({ order: d.orderCode, customer: d.customerCode, total: d.total });
+    document.getElementById("oc").textContent = d.orderCode;
+    document.getElementById("cc").textContent = d.customerCode;
+    document.getElementById("waBtn").href = "https://wa.me/" + digits(D.admin) + "?text=" + encodeURIComponent(finalMsg);
+    document.getElementById("toast2").textContent = "";
+    document.getElementById("formBox").hidden = true; document.getElementById("doneBox").hidden = false;
+    document.getElementById("sheetTitle").scrollIntoView({ block: "start" });
+  } catch (e) {
+    toast.textContent = (e && e.message ? e.message : "No se pudo registrar el pedido.") + " Podés enviarlo igual por WhatsApp, sin código.";
+    toast.className = "toast bad"; plain.hidden = false; buildSheet();
+  }
+  btn.disabled = false; btn.textContent = "Enviar pedido";
+}
 document.addEventListener("change", function (e) {
   var id = e.target.getAttribute && e.target.getAttribute("data-id");
   if (!id || e.target.type !== "checkbox") return;
@@ -350,16 +411,19 @@ document.addEventListener("click", function (e) {
   } else if (act === "open") {
     document.getElementById("overlay").hidden = false;
     document.getElementById("toast").textContent = ""; document.getElementById("toast").className = "toast";
-    buildSheet();
+    document.getElementById("plain").hidden = true;
+    showForm(); prefill(); buildSheet();
   } else if (act === "close") {
     document.getElementById("overlay").hidden = true;
-  } else if (act === "send") {
-    if (!billingOk()) e.preventDefault();
+  } else if (act === "submit") {
+    submitOrder();
+  } else if (act === "again") {
+    sel = {}; refresh(); showForm();
+    document.getElementById("overlay").hidden = true; window.scrollTo({ top: 0 });
   } else if (act === "copy") {
-    if (!billingOk()) return;
-    var toast = document.getElementById("toast"), ta = document.getElementById("preview");
-    var fb = function () { ta.focus(); ta.select(); toast.textContent = "Seleccioné el texto: copialo y pegalo en WhatsApp."; };
-    try { navigator.clipboard.writeText(ta.value).then(function () { toast.textContent = "Pedido copiado."; }, fb); } catch (err) { fb(); }
+    var toast = document.getElementById("toast2"), tmp = document.createElement("textarea");
+    var fb = function () { tmp.value = finalMsg; tmp.style.position = "fixed"; tmp.style.opacity = "0"; document.body.appendChild(tmp); tmp.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (er) {} tmp.remove(); toast.textContent = ok ? "Mensaje copiado." : "No se pudo copiar. Usá el botón de WhatsApp."; };
+    try { navigator.clipboard.writeText(finalMsg).then(function () { toast.textContent = "Mensaje copiado."; }, fb); } catch (err) { fb(); }
   } else if (act === "retry") { load(); }
 });
 document.addEventListener("keydown", function (e) { if (e.key === "Escape") document.getElementById("overlay").hidden = true; });

@@ -21,7 +21,15 @@ Cada comercio tiene su propio catálogo, con su nombre, logo, color, textos y cl
 1. En `/super`, escribí el nombre del negocio. El identificador se completa solo (podés cambiarlo).
 2. Dejá la clave que sugiere la app o escribí otra, y tocá **Crear comercio**.
 3. Aparecen los datos para entregar al gerente: enlace del catálogo, enlace del panel, identificador y clave. Tocá **Copiar datos** y mandáselos. La clave se muestra una sola vez.
-4. El gerente entra a `/admin` con su identificador y clave, y personaliza todo.
+4. El gerente entra a `/admin` con su identificador y clave. Lo primero que tiene que cargar es el **WhatsApp que recibe los pedidos** (si no se lo cargó al crear el comercio), y después personaliza todo y toca **Guardar y publicar**.
+
+## Códigos de pedido y de cliente
+- Cuando un cliente toca **Enviar pedido**, la app guarda el pedido y le asigna un **código de pedido** (`P-0001`, `P-0002`, …) y un **código de cliente** (`C-0001`, `C-0002`, …). Cada comercio tiene su propia numeración.
+- El cliente ve los dos códigos en pantalla y recién después toca **Enviar por WhatsApp**. El mensaje llega con los códigos incluidos.
+- Si el mismo cliente vuelve a pedir, conserva su código. Se lo reconoce por su RUC o C.I. (o por su teléfono si no pone RUC), aunque pida desde otro celular. En su propio celular, la app le recuerda los datos y su código.
+- Si por algún problema de internet no se puede registrar el pedido, el cliente puede enviarlo igual por WhatsApp, pero sin código.
+- En el panel del gerente, las pestañas **Pedidos** y **Clientes** muestran todo ordenado por código. Se puede buscar por código, nombre o RUC, ver el detalle de cada pedido, cambiar su estado (nuevo, preparando, entregado, cancelado), escribirle al cliente por WhatsApp y descargar la lista para Excel (CSV).
+- Si se elimina un comercio desde `/super`, se borran también sus pedidos y clientes.
 
 ## Qué puede editar cada gerente
 - Nombre del negocio, logo, color principal y WhatsApp que recibe los pedidos.
@@ -29,6 +37,7 @@ Cada comercio tiene su propio catálogo, con su nombre, logo, color, textos y cl
 - Pedir o no los datos de factura.
 - Productos: título, descripción, precio, precio anterior, oferta, hasta 3 fotos y orden.
 - Su propia clave.
+- Ver y gestionar pedidos y clientes (pestañas Pedidos y Clientes).
 - Enviar el catálogo por WhatsApp a un cliente.
 
 ## Si algo falla
