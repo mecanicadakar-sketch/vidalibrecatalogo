@@ -1,26 +1,38 @@
-# Catálogo Vida Libre (GitHub + Vercel)
+# Catálogos en línea para varios comercios (GitHub + Vercel)
 
-Qué hace:
-- `/` es el catálogo que ven los clientes. Eligen productos, completan los datos de factura y envían el pedido por WhatsApp.
-- `/admin` es tu panel con contraseña. Cargás productos, fotos, precios y ofertas, tocás **Guardar y publicar** y los clientes lo ven al instante. No hay que subir archivos de nuevo.
+Cada comercio tiene su propio catálogo, con su nombre, logo, color, textos y clave. Vos (el dueño de la app) das de alta los comercios.
 
-## Puesta en marcha (una sola vez, unos 10 minutos)
+| Dirección | Quién la usa | Para qué |
+|---|---|---|
+| `/super` | Vos, el dueño | Crear comercios, cambiar claves, editar o eliminar |
+| `/admin` | El gerente de cada comercio | Cargar productos, fotos, precios, logo, color y textos |
+| `/c/identificador` | Los clientes | Ver el catálogo, elegir productos y enviar el pedido por WhatsApp |
 
-1. **GitHub:** creá un repositorio nuevo y subí todo el contenido de esta carpeta (`index.html`, `logo.png`, `package.json`, carpetas `admin` y `api`).
-2. **Vercel:** en vercel.com elegí **Add New → Project**, importá ese repositorio y tocá **Deploy**. No hace falta cambiar ninguna configuración.
-3. **Almacenamiento (donde se guardan los productos):** en tu proyecto de Vercel entrá a la pestaña **Storage**, elegí **Upstash for Redis** (plan gratuito), creala y conectala a este proyecto. Vercel agrega solo las variables de conexión.
-4. **Contraseña:** en **Settings → Environment Variables** agregá una variable llamada `ADMIN_PASSWORD` con la contraseña que quieras para el panel.
-5. **Volvé a desplegar:** en la pestaña **Deployments**, abrí el menú (⋯) del último y elegí **Redeploy**. Las variables nuevas solo se aplican en un despliegue nuevo.
-6. Entrá a `https://TU-PROYECTO.vercel.app/admin`, ingresá con tu contraseña y cargá tus productos.
+## Puesta en marcha (una sola vez)
 
-## Uso diario
-- Entrá a `/admin`, cambiá lo que necesites y tocá **Guardar y publicar**.
-- En la parte de abajo del panel está **Enviar catálogo por WhatsApp**: escribís el número del cliente y se abre WhatsApp con el mensaje y el enlace listos.
-- El número que recibe los pedidos se cambia en el panel, en "Pedidos por WhatsApp".
+1. **GitHub:** subí todo el contenido de esta carpeta a tu repositorio (reemplazá los archivos anteriores). Debe quedar `catalogo.html`, `index.html`, `vercel.json`, `package.json` y las carpetas `admin`, `api` y `super`.
+2. **Vercel:** el proyecto se actualiza solo al subir los archivos a GitHub.
+3. **Base de datos:** en tu proyecto de Vercel, pestaña **Storage**, tiene que haber una base **Neon** (Postgres) conectada al proyecto. Al conectarla, Vercel agrega solo la variable `DATABASE_URL`. La app crea sus tablas sola la primera vez que se usa. (Si preferís Upstash Redis, también funciona.)
+4. **Clave maestra:** en **Settings → Environment Variables** agregá `MASTER_PASSWORD` con la clave que usarás vos en `/super`. (Reemplaza a la variable `ADMIN_PASSWORD` de la versión anterior, que ya no se usa.)
+5. **Redeploy:** en **Deployments**, menú (⋯) del último despliegue, **Redeploy**. Sin este paso, las variables nuevas no se aplican.
+6. Entrá a `https://TU-PROYECTO.vercel.app/super`, ingresá con la clave maestra y creá el primer comercio.
 
-## Notas
-- Las fotos se reducen solas para que carguen rápido en el celular. Hasta 3 por producto.
-- Si ves el aviso "Falta conectar el almacenamiento", revisá el paso 3 y el paso 5. Si dice "Falta configurar ADMIN_PASSWORD", revisá los pasos 4 y 5.
-- Si en el paso 3 las variables de Vercel tienen otros nombres, la app acepta `KV_REST_API_URL` / `KV_REST_API_TOKEN` o `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`.
-- Guardá bien la contraseña y no la compartas. Quien la tenga puede cambiar tu catálogo.
-- Para un dominio propio (por ejemplo `catalogo.tudominio.com`), agregalo en Vercel, en **Settings → Domains**.
+## Cómo se da de alta un comercio
+1. En `/super`, escribí el nombre del negocio. El identificador se completa solo (podés cambiarlo).
+2. Dejá la clave que sugiere la app o escribí otra, y tocá **Crear comercio**.
+3. Aparecen los datos para entregar al gerente: enlace del catálogo, enlace del panel, identificador y clave. Tocá **Copiar datos** y mandáselos. La clave se muestra una sola vez.
+4. El gerente entra a `/admin` con su identificador y clave, y personaliza todo.
+
+## Qué puede editar cada gerente
+- Nombre del negocio, logo, color principal y WhatsApp que recibe los pedidos.
+- Texto debajo del nombre, mensaje de bienvenida, moneda y título del pedido.
+- Pedir o no los datos de factura.
+- Productos: título, descripción, precio, precio anterior, oferta, hasta 3 fotos y orden.
+- Su propia clave.
+- Enviar el catálogo por WhatsApp a un cliente.
+
+## Si algo falla
+- **"Falta conectar la base de datos":** en **Settings → Environment Variables** tiene que aparecer `DATABASE_URL` (o `POSTGRES_URL`) con los entornos Production y Preview marcados. Después hacé el paso 5.
+- **"No se pudo acceder a la base de datos":** abrí la pestaña **Logs** de Vercel, buscá la línea "Error de almacenamiento" y pasame el texto.
+- **"Falta configurar MASTER_PASSWORD":** revisá el paso 4 y repetí el paso 5.
+- **Dominio propio** (por ejemplo `catalogo.tudominio.com`): se agrega en **Settings → Domains**.

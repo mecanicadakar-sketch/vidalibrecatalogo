@@ -1,5 +1,8 @@
 {
-  "name": "vida-libre-catalogo",
-  "version": "1.0.0",
-  "private": true
+  "name": "catalogos-en-linea",
+  "version": "2.0.0",
+  "private": true,
+  "dependencies": {
+    "@neondatabase/serverless": "1.2.1"
+  }
 }
