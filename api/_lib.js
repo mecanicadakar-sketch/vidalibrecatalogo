@@ -51,7 +51,16 @@ const marks = (n, from) => Array.from({ length: n }, (_, i) => "$" + (i + from))
 async function pgCommand([op, ...a]) {
   if (op === "GET") { const r = await pgQuery("SELECT v FROM vl_kv WHERE k = $1", [a[0]]); return r.length ? r[0].v : null; }
   if (op === "SET") { await pgQuery("INSERT INTO vl_kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [a[0], a[1]]); return "OK"; }
-  if (op === "DEL") { if (!a.length) return 0; await pgQuery("DELETE FROM vl_kv WHERE k IN (" + marks(a.length, 1) + ")", a); return a.length; }
+  if (op === "DEL") {
+    if (!a.length) return 0;
+    await pgQuery("DELETE FROM vl_kv WHERE k IN (" + marks(a.length, 1) + ")", a);
+    await pgQuery("DELETE FROM vl_set WHERE s IN (" + marks(a.length, 1) + ")", a);
+    return a.length;
+  }
+  if (op === "INCR") {
+    const r = await pgQuery("INSERT INTO vl_kv (k, v) VALUES ($1, '1') ON CONFLICT (k) DO UPDATE SET v = ((vl_kv.v)::bigint + 1)::text RETURNING v", [a[0]]);
+    return parseInt(r[0].v, 10);
+  }
   if (op === "MGET") {
     if (!a.length) return [];
     const r = await pgQuery("SELECT k, v FROM vl_kv WHERE k IN (" + marks(a.length, 1) + ")", a);
@@ -120,6 +129,14 @@ const shopKey = (slug) => "vl:shop:" + slug;
 const logoKey = (slug) => "vl:logo:" + slug;
 const metaKey = (slug) => "vl:" + slug + ":meta";
 const prodKey = (slug, id) => "vl:" + slug + ":p:" + id;
+const custKey = (slug, code) => "vl:" + slug + ":cust:" + code;
+const custIdx = (slug, key) => "vl:" + slug + ":cidx:" + key;
+const ordKey = (slug, code) => "vl:" + slug + ":ord:" + code;
+const seqKey = (slug, type) => "vl:" + slug + ":seq:" + type;
+const ordersSet = (slug) => "vl:" + slug + ":orders";
+const custsSet = (slug) => "vl:" + slug + ":custs";
+const pad = (prefix, n) => prefix + "-" + String(n).padStart(4, "0");
+const codeNum = (c) => parseInt(String(c).split("-")[1], 10) || 0;
 
 async function getShop(slug) {
   if (!slug) return null;
@@ -172,5 +189,5 @@ function sendError(res, e) {
 
 module.exports = {
   redis, parse, masterOk, hashPw, checkPw, slugOf, newSlugOk, getShop, verifyShop, readCatalog, sendError,
-  KEY_SHOPS, shopKey, logoKey, metaKey, prodKey,
+  KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad, codeNum,
 };

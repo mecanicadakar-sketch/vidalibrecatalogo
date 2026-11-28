@@ -1,5 +1,5 @@
 // POST /api/super {password, action, ...}: panel del dueño de la app (alta y baja de negocios).
-const { redis, parse, masterOk, hashPw, newSlugOk, slugOf, sendError, KEY_SHOPS, shopKey, logoKey, metaKey, prodKey } = require("./_lib");
+const { redis, parse, masterOk, hashPw, newSlugOk, slugOf, sendError, KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet } = require("./_lib");
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "Método no permitido." });
@@ -53,7 +53,11 @@ module.exports = async (req, res) => {
     if (action === "delete") {
       const [metaRaw] = await redis([["GET", metaKey(slug)]]);
       const order = (parse(metaRaw) || {}).order || [];
-      const dels = [shopKey(slug), logoKey(slug), metaKey(slug)].concat(order.map((id) => prodKey(slug, id)));
+      const [oCodes, cCodes] = await redis([["SMEMBERS", ordersSet(slug)], ["SMEMBERS", custsSet(slug)]]);
+      const custRows = (cCodes || []).length ? (await redis([["MGET", ...cCodes.map((c) => custKey(slug, c))]]))[0] || [] : [];
+      const idxKeys = custRows.map(parse).filter((c) => c && c.idx).map((c) => custIdx(slug, c.idx));
+      const dels = [shopKey(slug), logoKey(slug), metaKey(slug), ordersSet(slug), custsSet(slug), seqKey(slug, "cust"), seqKey(slug, "ord")]
+        .concat(order.map((id) => prodKey(slug, id)), (oCodes || []).map((c) => ordKey(slug, c)), (cCodes || []).map((c) => custKey(slug, c)), idxKeys);
       await redis([["DEL", ...dels], ["SREM", KEY_SHOPS, slug]]);
       return res.status(200).json({ shops: await listShops() });
     }
