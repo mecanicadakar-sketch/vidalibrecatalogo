@@ -1,6 +1,7 @@
 // POST /api/order {c, items:[{id,qty}], customer:{name,ruc,tel,dir,mail}, notes, device}
 // Registra el pedido y al cliente, y devuelve el código de pedido (P-0001) y el de cliente (C-0001).
-const { redis, parse, getShop, slugOf, sendError, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad } = require("./_lib");
+const crypto = require("crypto");
+const { redis, parse, getShop, hashPw, slugOf, sendError, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad } = require("./_lib");
 
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 const norm = (s) => String(s || "").replace(/[^0-9a-z]/gi, "").toLowerCase();
@@ -33,7 +34,7 @@ module.exports = async (req, res) => {
 
     // Cliente
     const c = body.customer && typeof body.customer === "object" ? body.customer : {};
-    const cust = { name: clean(c.name, 80), ruc: clean(c.ruc, 30), tel: clean(c.tel, 30), dir: clean(c.dir, 160), mail: clean(c.mail, 80) };
+    const cust = { name: clean(c.name, 80), ruc: clean(c.ruc, 30), tel: clean(c.tel, 30), dir: clean(c.dir, 160), mail: clean(c.mail, 80), map: /^https?:\/\//i.test(clean(c.map, 400)) ? clean(c.map, 400) : "" };
     if (shop.billing !== false && (!cust.name || !cust.ruc)) return res.status(400).json({ error: "Completá tu nombre y tu RUC o C.I." });
     const key = norm(cust.ruc) ? "r" + norm(cust.ruc) : norm(cust.tel) ? "t" + norm(cust.tel) : norm(clean(body.device, 40)) ? "d" + norm(clean(body.device, 40)) : "";
 
@@ -52,17 +53,20 @@ module.exports = async (req, res) => {
     rec.tel = cust.tel || rec.tel || "";
     rec.dir = cust.dir || rec.dir || "";
     rec.mail = cust.mail || rec.mail || "";
+    rec.map = cust.map || rec.map || "";
+    let pin = "";
+    if (!rec.pw) { pin = String(crypto.randomInt(100000, 1000000)); rec.pw = hashPw(pin); }
     rec.orders = (rec.orders || 0) + 1; rec.last = now; rec.idx = key;
 
     const [on] = await redis([["INCR", seqKey(slug, "ord")]]);
     const orderCode = pad("P", on);
     const order = { code: orderCode, cust: code, items: lines, total, notes: clean(body.notes, 300), status: "nuevo", created: now,
-      billing: { name: rec.name, ruc: rec.ruc, tel: rec.tel, dir: rec.dir, mail: rec.mail } };
+      billing: { name: rec.name, ruc: rec.ruc, tel: rec.tel, dir: rec.dir, mail: rec.mail, map: cust.map } };
     const cmds = [["SET", custKey(slug, code), JSON.stringify(rec)], ["SADD", custsSet(slug), code],
       ["SET", ordKey(slug, orderCode), JSON.stringify(order)], ["SADD", ordersSet(slug), orderCode]];
     if (key) cmds.push(["SET", custIdx(slug, key), code]);
     await redis(cmds);
-    return res.status(200).json({ orderCode, customerCode: code, total });
+    return res.status(200).json({ orderCode, customerCode: code, total, customerPin: pin || undefined });
   } catch (e) {
     return sendError(res, e);
   }
