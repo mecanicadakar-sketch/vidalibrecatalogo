@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mis pedidos</title>
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="/img/favicon-16.png"><link rel="apple-touch-icon" href="/img/apple-touch-icon.png"><meta name="theme-color" content="#0f7a52">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style id="shopTheme"></style>
+<style>
+[hidden]{display:none!important}
+:root{--bg:#eef2f0;--surface:#fff;--fg:#14211c;--muted:#5b6b64;--line:#d9e1dd;--accent:#0f7a52;--accent-fg:#fff;--accent-soft:#e0f2ea;--danger:#b3261e;--font-display:"Space Grotesk","Segoe UI",system-ui,sans-serif;--font-body:"Inter","Segoe UI",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1714;--surface:#18231e;--fg:#e8efec;--muted:#9fb0a8;--line:#2a3a33;--accent:#3ccf91;--accent-fg:#06281a;--accent-soft:#163a2b;--danger:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 var(--font-body);padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}.brand img{width:52px;height:52px;object-fit:contain;border-radius:12px;background:var(--surface)}
+.brand h1{font:700 1.25rem/1.2 var(--font-display);margin:0;overflow-wrap:anywhere}.brand small{color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+h2{font:700 1.1rem var(--font-display);margin:0}
+label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted);font-weight:500}
+input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%;min-width:0}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.btn{font:600 1rem var(--font-body);background:var(--accent);color:var(--accent-fg);border:0;border-radius:12px;padding:12px 16px;cursor:pointer;text-decoration:none;text-align:center;display:block}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--line)}.btn:disabled{opacity:.6}
+.note{color:var(--muted);font-size:.88rem;margin:0}.bad{color:var(--danger);font-weight:600;margin:0}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.pill{font-size:.78rem;font-weight:600;border-radius:99px;padding:3px 10px;background:var(--accent-soft);color:var(--fg)}
+.pill.cancelado{background:transparent;border:1px solid var(--danger);color:var(--danger)}
+ul{margin:0;padding-left:18px;font-size:.92rem}
+.tot{font:700 1.05rem var(--font-display)}
+.me{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:.9rem}.me span:nth-child(odd){color:var(--muted)}
+a.home{color:var(--accent);font-weight:600;font-size:.9rem}
+</style></head>
+<body><main>
+<div class="brand" id="brand"><div><h1 id="bn">Mis pedidos</h1><small id="bs">Consultá el estado de tus pedidos</small></div></div>
+
+<form class="card" id="login" autocomplete="off">
+  <h2>Ingresá con tu clave de cliente</h2>
+  <label id="shopRow">Comercio (el nombre que aparece en el enlace del catálogo)<input id="shop" placeholder="ejemplo: vida-libre" autocapitalize="none" spellcheck="false"></label>
+  <label>Código de cliente<input id="code" placeholder="C-0001" autocapitalize="characters" inputmode="text"></label>
+  <label>Clave de cliente<input id="pin" type="password" inputmode="numeric" placeholder="6 números" autocomplete="current-password"></label>
+  <p class="bad" id="err" role="alert" hidden></p>
+  <button class="btn" type="submit" id="go">Ver mis pedidos</button>
+  <p class="note">Tu código y tu clave aparecen en pantalla cuando enviás tu primer pedido. Si los perdiste, pedísela al comercio.</p>
+</form>
+
+<section id="view" hidden>
+  <div class="card"><div class="row"><h2 id="who"></h2><button class="btn ghost" type="button" id="out" style="padding:8px 12px">Salir</button></div><div class="me" id="me"></div></div>
+  <div id="orders" style="display:flex;flex-direction:column;gap:14px;margin-top:14px"></div>
+  <a class="btn" id="wa" target="_blank" rel="noopener" style="margin-top:14px" hidden>Escribir al comercio por WhatsApp</a>
+  <a class="btn ghost" id="cat" style="margin-top:2px">Ver el catálogo</a>
+</section>
+<a class="home" href="/">← Volver al inicio</a>
+</main>
+<script>
+var LABEL = { nuevo: "Recibido", preparando: "En preparación", entregado: "Entregado", cancelado: "Cancelado" };
+var $ = function (id) { return document.getElementById(id); };
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+function slugFrom(s) { s = String(s || "").trim().toLowerCase(); var m = s.match(/\/c\/([a-z0-9-]+)/); if (m) return m[1]; return s.replace(/[^a-z0-9-]/g, ""); }
+function hexRgb(h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); }); }
+function lum(h) { var c = hexRgb(h).map(function (v) { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
+function theme(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || "")) return;
+  var fg = lum(hex) > .35 ? "#0b1410" : "#fff";
+  var up = "#" + hexRgb(hex).map(function (v) { return ("0" + Math.round(v + (255 - v) * .35).toString(16)).slice(-2); }).join("");
+  var fg2 = lum(up) > .35 ? "#0b1410" : "#fff";
+  $("shopTheme").textContent = ":root:root:root{--accent:" + hex + ";--accent-fg:" + fg + ";--accent-soft:color-mix(in srgb," + hex + " 14%,var(--surface))}@media (prefers-color-scheme:dark){:root:root:root{--accent:" + up + ";--accent-fg:" + fg2 + ";--accent-soft:color-mix(in srgb," + up + " 22%,var(--surface))}}";
+}
+function money(n, cur) { return cur + " " + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+function when(t) { try { return new Date(t).toLocaleString("es-PY", { dateStyle: "medium", timeStyle: "short" }); } catch (e) { return ""; } }
+
+var q = new URLSearchParams(location.search), preset = slugFrom(q.get("c"));
+if (preset) { $("shop").value = preset; $("shopRow").hidden = true; }
+else { var last = ls("vl-cli-shop"); if (last) $("shop").value = last; }
+var lc = ls("vl-cli-code"); if (lc) $("code").value = lc;
+$("login").addEventListener("input", function () { $("err").hidden = true; });
+
+var cur = { slug: "" };
+async function enter(slug, code, pin) {
+  var btn = $("go"); btn.disabled = true; btn.textContent = "Ingresando…"; $("err").hidden = true;
+  try {
+    var r = await fetch("/api/cliente", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ c: slug, code: code, pin: pin }) });
+    var d = {}; try { d = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error(d.error || "No se pudo ingresar.");
+    cur.slug = slug; ls("vl-cli-shop", slug); ls("vl-cli-code", code);
+    show(d);
+  } catch (e) { $("err").textContent = e.message; $("err").hidden = false; }
+  btn.disabled = false; btn.textContent = "Ver mis pedidos";
+}
+function show(d) {
+  var s = d.shop; theme(s.color);
+  $("bn").textContent = s.name; $("bs").textContent = "Mis pedidos"; document.title = "Mis pedidos · " + s.name;
+  var b = $("brand"); var old = b.querySelector("img"); if (old) old.remove();
+  if (s.logo) { var im = new Image(); im.alt = "Logo de " + s.name; im.src = s.logo; b.insertBefore(im, b.firstChild); }
+  $("login").hidden = true; $("view").hidden = false;
+  $("who").textContent = (d.customer.name || "Cliente") + " · " + d.customer.code;
+  $("me").innerHTML = "<span>RUC / C.I.</span><span>" + esc(d.customer.ruc || "—") + "</span><span>Teléfono</span><span>" + esc(d.customer.tel || "—") + "</span><span>Pedidos</span><span>" + d.customer.orders + "</span>";
+  $("orders").innerHTML = d.orders.length ? d.orders.map(function (o) {
+    return '<article class="card"><div class="row"><h2>' + esc(o.code) + '</h2><span class="pill ' + esc(o.status) + '">' + esc(LABEL[o.status] || o.status) + '</span></div>' +
+      '<p class="note">' + esc(when(o.created)) + '</p><ul>' + (o.items || []).map(function (i) { return "<li>" + esc(i.qty) + " × " + esc(i.name) + " — " + esc(money(i.price * i.qty, s.currency)) + "</li>"; }).join("") + "</ul>" +
+      (o.notes ? '<p class="note">Nota: ' + esc(o.notes) + "</p>" : "") + '<div class="tot">Total: ' + esc(money(o.total, s.currency)) + "</div></article>";
+  }).join("") : '<div class="card"><p class="note">Todavía no hay pedidos para mostrar.</p></div>';
+  var wa = $("wa"); var n = String(s.admin || "").replace(/\D/g, "");
+  if (n) { wa.href = "https://wa.me/" + n + "?text=" + encodeURIComponent("Hola, soy el cliente " + d.customer.code + ". Quiero consultar por mis pedidos."); wa.hidden = false; }
+  $("cat").href = "/c/" + cur.slug;
+  window.scrollTo(0, 0);
+}
+$("login").addEventListener("submit", function (e) {
+  e.preventDefault();
+  var slug = slugFrom($("shop").value), code = $("code").value.trim(), pin = $("pin").value.trim();
+  if (!slug) { $("err").textContent = "Escribí el comercio."; $("err").hidden = false; return; }
+  if (!/\d/.test(code)) { $("err").textContent = "Escribí tu código de cliente, por ejemplo C-0001."; $("err").hidden = false; return; }
+  if (!pin) { $("err").textContent = "Escribí tu clave de cliente."; $("err").hidden = false; return; }
+  enter(slug, code, pin);
+});
+$("out").addEventListener("click", function () { location.reload(); });
+</script></body></html>
