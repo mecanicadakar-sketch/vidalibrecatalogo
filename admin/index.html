@@ -88,7 +88,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 <script>
 var app = document.getElementById("app");
 var PW_KEY = "vl-admin-pw", SLUG_KEY = "vl-admin-slug";
-var tab = "cat", ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {} }, openOrder = "", q = "", lastSlug = "", slug = "", pw = "", cfg = null, dirty = false, busy = false, msg = "", msgKind = "", confirmId = null, loginErr = "", loading = false, rcpt = "";
+var tab = "cat", ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {}, pins: {} }, openOrder = "", q = "", lastSlug = "", slug = "", pw = "", cfg = null, dirty = false, busy = false, msg = "", msgKind = "", confirmId = null, loginErr = "", loading = false, rcpt = "";
 var sendMsg = "";
 
 function digits(s) { return String(s == null ? "" : s).replace(/\D/g, ""); }
@@ -172,7 +172,7 @@ function ordList() {
   return list.map(function (o) {
     var n = (o.items || []).reduce(function (s, i) { return s + i.qty; }, 0), b = o.billing || {}, open = openOrder === o.code;
     var detail = open ? '<ul class="lines">' + (o.items || []).map(function (i) { return "<li>" + i.qty + " x " + esc(i.name) + " — " + fmtMoney(i.price * i.qty) + "</li>"; }).join("") + "</ul>" +
-      '<div class="kv"><span>Cliente</span><span>' + esc(o.cust) + " · " + esc(b.name) + "</span><span>RUC / C.I.</span><span>" + esc(b.ruc || "—") + "</span><span>Teléfono</span><span>" + esc(b.tel || "—") + "</span><span>Dirección</span><span>" + esc(b.dir || "—") + "</span><span>Correo</span><span>" + esc(b.mail || "—") + "</span>" + (o.notes ? "<span>Notas</span><span>" + esc(o.notes) + "</span>" : "") + "</div>" +
+      '<div class="kv"><span>Cliente</span><span>' + esc(o.cust) + " · " + esc(b.name) + "</span><span>RUC / C.I.</span><span>" + esc(b.ruc || "—") + "</span><span>Teléfono</span><span>" + esc(b.tel || "—") + "</span><span>Dirección</span><span>" + esc(b.dir || "—") + "</span><span>Correo</span><span>" + esc(b.mail || "—") + "</span><span>Ubicación</span><span>" + mapLink(b.map) + "</span>" + (o.notes ? "<span>Notas</span><span>" + esc(o.notes) + "</span>" : "") + "</div>" +
       (digits(b.tel) ? '<a class="btn ghost small" target="_blank" rel="noopener" href="https://wa.me/' + (digits(b.tel).charAt(0) === "0" ? "595" + digits(b.tel).slice(1) : digits(b.tel)) + "?text=" + encodeURIComponent("Hola " + (b.name || "") + ", te escribimos por tu pedido " + o.code + ".") + '">Escribir al cliente por WhatsApp</a>' : "") : "";
     return '<article class="card"><div class="edhead"><h2>' + esc(o.code) + '</h2><span class="note">' + esc(fmtDate(o.created)) + "</span></div>" +
       "<div><b>" + esc(o.cust) + "</b> · " + esc(b.name || "") + "</div>" +
@@ -181,12 +181,15 @@ function ordList() {
       detail + '<button class="btn ghost small" type="button" data-act="toggle" data-code="' + esc(o.code) + '">' + (open ? "Ocultar detalle" : "Ver detalle") + "</button></article>";
   }).join("");
 }
+function mapLink(u) { return /^https?:\/\//i.test(u || "") ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">Abrir en Google Maps</a>' : "—"; }
 function custList() {
   var list = ord.customers.filter(function (c) { return matches(c, q); });
   if (!list.length) return '<p class="note">' + (ord.customers.length ? "No hay clientes con esa búsqueda." : "Todavía no hay clientes. Se crean solos cuando alguien envía su primer pedido.") + "</p>";
   return list.map(function (c) {
     return '<article class="card"><div class="edhead"><h2>' + esc(c.code) + '</h2><span class="pill">' + c.orders + (c.orders === 1 ? " pedido" : " pedidos") + "</span></div>" +
-      '<div class="kv"><span>Nombre</span><span>' + esc(c.name || "—") + "</span><span>RUC / C.I.</span><span>" + esc(c.ruc || "—") + "</span><span>Teléfono</span><span>" + esc(c.tel || "—") + "</span><span>Dirección</span><span>" + esc(c.dir || "—") + "</span><span>Correo</span><span>" + esc(c.mail || "—") + "</span><span>Último pedido</span><span>" + esc(fmtDate(c.last)) + "</span></div></article>";
+      '<div class="kv"><span>Nombre</span><span>' + esc(c.name || "—") + "</span><span>RUC / C.I.</span><span>" + esc(c.ruc || "—") + "</span><span>Teléfono</span><span>" + esc(c.tel || "—") + "</span><span>Dirección</span><span>" + esc(c.dir || "—") + "</span><span>Correo</span><span>" + esc(c.mail || "—") + "</span><span>Ubicación</span><span>" + mapLink(c.map) + "</span><span>Último pedido</span><span>" + esc(fmtDate(c.last)) + "</span></div>" +
+      (ord.pins[c.code] ? '<p class="status ok" role="status">Clave nueva: <b>' + esc(ord.pins[c.code]) + "</b>. Enviásela al cliente; no se vuelve a mostrar.</p>" : "") +
+      '<button class="btn ghost small" type="button" data-act="resetpin" data-code="' + esc(c.code) + '">' + (c.hasPin ? "Generar clave nueva" : "Generar clave de cliente") + "</button></article>";
   }).join("");
 }
 function ordersHtml(which) {
@@ -244,6 +247,13 @@ async function loadOrders() {
     ord.err = e.message;
   }
   ord.loading = false; render();
+}
+async function resetPin(code) {
+  try {
+    var d = await api("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, action: "resetpin", code: code }) });
+    ord.pins[code] = d.pin; ord.customers.forEach(function (c) { if (c.code === code) c.hasPin = true; }); ord.err = "";
+  } catch (e) { ord.err = e.message; }
+  render();
 }
 async function setStatus(code, status) {
   try {
@@ -377,19 +387,20 @@ app.addEventListener("click", function (e) {
   if (act === "tab-cat") { tab = "cat"; render(); return; }
   if (act === "tab-ord" || act === "tab-cust") { tab = act === "tab-ord" ? "ord" : "cust"; q = ""; if (!ord.loaded) loadOrders(); else render(); return; }
   if (act === "reload") { loadOrders(); return; }
+  if (act === "resetpin") { resetPin(b.getAttribute("data-code")); return; }
   if (act === "toggle") { var cd = b.getAttribute("data-code"); openOrder = openOrder === cd ? "" : cd; render(); return; }
   if (act === "csvo") {
-    downloadCsv("pedidos-" + slug + ".csv", [["Pedido", "Fecha", "Cliente", "Nombre", "RUC/C.I.", "Teléfono", "Total", "Estado", "Productos", "Notas"]].concat(ord.orders.map(function (o) {
-      var bl = o.billing || {}; return [o.code, fmtDate(o.created), o.cust, bl.name, bl.ruc, bl.tel, o.total, o.status, (o.items || []).map(function (i) { return i.qty + " x " + i.name; }).join(" | "), o.notes]; })));
+    downloadCsv("pedidos-" + slug + ".csv", [["Pedido", "Fecha", "Cliente", "Nombre", "RUC/C.I.", "Teléfono", "Ubicación", "Total", "Estado", "Productos", "Notas"]].concat(ord.orders.map(function (o) {
+      var bl = o.billing || {}; return [o.code, fmtDate(o.created), o.cust, bl.name, bl.ruc, bl.tel, bl.map, o.total, o.status, (o.items || []).map(function (i) { return i.qty + " x " + i.name; }).join(" | "), o.notes]; })));
     return;
   }
   if (act === "csvc") {
-    downloadCsv("clientes-" + slug + ".csv", [["Código", "Nombre", "RUC/C.I.", "Teléfono", "Dirección", "Correo", "Pedidos", "Último pedido"]].concat(ord.customers.map(function (c) { return [c.code, c.name, c.ruc, c.tel, c.dir, c.mail, c.orders, fmtDate(c.last)]; })));
+    downloadCsv("clientes-" + slug + ".csv", [["Código", "Nombre", "RUC/C.I.", "Teléfono", "Dirección", "Correo", "Ubicación", "Pedidos", "Último pedido"]].concat(ord.customers.map(function (c) { return [c.code, c.name, c.ruc, c.tel, c.dir, c.mail, c.map, c.orders, fmtDate(c.last)]; })));
     return;
   }
   if (act === "login") { enter(document.getElementById("slug").value, document.getElementById("pw").value); }
   else if (act === "rmlogo") { cfg.logoData = ""; cfg.removeLogo = true; markDirty(); render(); }
-  else if (act === "logout") { cfg = null; pw = ""; tab = "cat"; ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {} }; try { sessionStorage.removeItem(PW_KEY); } catch (er) {} render(); }
+  else if (act === "logout") { cfg = null; pw = ""; tab = "cat"; ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {}, pins: {} }; try { sessionStorage.removeItem(PW_KEY); } catch (er) {} render(); }
   else if (act === "save") { save(); }
   else if (act === "add") {
     cfg.products.push({ id: nextId(), name: "", desc: "", price: 0, old: 0, offer: "", imgs: [] }); markDirty(); render();
