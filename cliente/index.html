@@ -34,11 +34,11 @@ a.home{color:var(--accent);font-weight:600;font-size:.9rem}
 <form class="card" id="login" autocomplete="off">
   <h2>Ingresá con tu clave de cliente</h2>
   <label id="shopRow">Comercio (el nombre que aparece en el enlace del catálogo)<input id="shop" placeholder="ejemplo: vida-libre" autocapitalize="none" spellcheck="false"></label>
-  <label>Código de cliente<input id="code" placeholder="C-0001" autocapitalize="characters" inputmode="text"></label>
-  <label>Clave de cliente<input id="pin" type="password" inputmode="numeric" placeholder="6 números" autocomplete="current-password"></label>
+  <label>Código de cliente o RUC / C.I.<input id="code" name="cliente-codigo" placeholder="C-482715 o tu RUC" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+  <label>Clave de cliente<input id="pin" name="cliente-clave" type="password" placeholder="La que elegiste al pedir" autocomplete="off"></label>
   <p class="bad" id="err" role="alert" hidden></p>
   <button class="btn" type="submit" id="go">Ver mis pedidos</button>
-  <p class="note">Tu código y tu clave aparecen en pantalla cuando enviás tu primer pedido. Si los perdiste, pedísela al comercio.</p>
+  <p class="note">Tu código y tu clave se crean cuando enviás tu primer pedido (ahí elegís tu clave). Si los perdiste, pedísela al comercio.</p>
 </form>
 
 <section id="view" hidden>
@@ -107,7 +107,7 @@ $("login").addEventListener("submit", function (e) {
   e.preventDefault();
   var slug = slugFrom($("shop").value), code = $("code").value.trim(), pin = $("pin").value.trim();
   if (!slug) { $("err").textContent = "Escribí el comercio."; $("err").hidden = false; return; }
-  if (!/\d/.test(code)) { $("err").textContent = "Escribí tu código de cliente, por ejemplo C-0001."; $("err").hidden = false; return; }
+  if (!code) { $("err").textContent = "Escribí tu código de cliente o tu RUC / C.I."; $("err").hidden = false; return; }
   if (!pin) { $("err").textContent = "Escribí tu clave de cliente."; $("err").hidden = false; return; }
   enter(slug, code, pin);
 });
