@@ -88,7 +88,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 <script>
 var app = document.getElementById("app");
 var PW_KEY = "vl-admin-pw", SLUG_KEY = "vl-admin-slug";
-var tab = "cat", ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {}, pins: {} }, openOrder = "", q = "", lastSlug = "", slug = "", pw = "", cfg = null, dirty = false, busy = false, msg = "", msgKind = "", confirmId = null, loginErr = "", loading = false, rcpt = "";
+var tab = "cat", ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {}, pins: {}, created: null }, openOrder = "", q = "", lastSlug = "", slug = "", pw = "", cfg = null, dirty = false, busy = false, msg = "", msgKind = "", confirmId = null, loginErr = "", loading = false, rcpt = "";
 var sendMsg = "";
 
 function digits(s) { return String(s == null ? "" : s).replace(/\D/g, ""); }
@@ -107,9 +107,9 @@ async function api(path, opts) {
 function takeCatalog(d) {
   cfg = {
     name: d.name || "", color: d.color || "#0f7a52", admin: digits(d.admin), logo: d.logo || "", logoData: "", removeLogo: false,
-    subtitle: d.subtitle || "Catálogo", welcome: d.welcome || "", currency: d.currency || "Gs.", orderTitle: d.orderTitle || "Nuevo pedido", billing: d.billing !== false, newPassword: "",
+    subtitle: d.subtitle || "Catálogo", welcome: d.welcome || "", currency: d.currency || "Gs.", orderTitle: d.orderTitle || "Nuevo pedido", billing: d.billing !== false, newPassword: "", planName: d.planName || "", max: d.maxProducts || 1000, maxImgs: d.maxImgs || 3, portal: d.portal !== false,
     products: (d.products || []).map(function (p) {
-      return { id: p.id, name: p.name || "", desc: p.desc || "", price: p.price || 0, old: p.old || 0, offer: p.offer || "", imgs: (p.imgs || []).filter(okImg).slice(0, 3) };
+      return { id: p.id, name: p.name || "", desc: p.desc || "", price: p.price || 0, old: p.old || 0, offer: p.offer || "", imgs: (p.imgs || []).filter(okImg).slice(0, d.maxImgs || 3) };
     })
   };
 }
@@ -146,7 +146,7 @@ function editorCard(p, i, n) {
   var thumbs = p.imgs.map(function (s, k) {
     return '<div class="thumb"><img src="' + esc(s) + '" alt="Foto ' + (k + 1) + '"><button type="button" data-act="rmimg" data-pid="' + p.id + '" data-i="' + k + '" aria-label="Quitar foto">×</button></div>';
   }).join("");
-  var add = p.imgs.length < 3 ? '<label class="btn ghost small addfile" for="ph' + p.id + '">+ Agregar fotos<input type="file" accept="image/*" multiple id="ph' + p.id + '" data-pid="' + p.id + '"></label>' : "";
+  var add = p.imgs.length < cfg.maxImgs ? '<label class="btn ghost small addfile" for="ph' + p.id + '">+ Agregar fotos<input type="file" accept="image/*" multiple id="ph' + p.id + '" data-pid="' + p.id + '"></label>' : "";
   var del = confirmId === p.id
     ? '<button type="button" class="btn danger small" data-act="del" data-pid="' + p.id + '">Sí, eliminar este producto</button>'
     : '<button type="button" class="btn ghost danger small" data-act="del" data-pid="' + p.id + '">Eliminar producto</button>';
@@ -156,7 +156,7 @@ function editorCard(p, i, n) {
     '<div class="two"><label class="f" for="p' + p.id + '">Precio (Gs.)<input type="text" inputmode="numeric" id="p' + p.id + '" data-field="price" data-pid="' + p.id + '" value="' + (p.price || "") + '" placeholder="150000"></label>' +
     '<label class="f" for="o' + p.id + '">Precio anterior (opcional)<input type="text" inputmode="numeric" id="o' + p.id + '" data-field="old" data-pid="' + p.id + '" value="' + (p.old || "") + '" placeholder="180000"></label></div>' +
     '<label class="f" for="f' + p.id + '">Oferta o descuento (opcional)<input type="text" id="f' + p.id + '" data-field="offer" data-pid="' + p.id + '" value="' + esc(p.offer) + '" placeholder="Ej: 2x1 hasta el domingo"></label>' +
-    '<div><p class="note" style="margin-bottom:6px">Fotos (hasta 3)</p><div class="thumbs">' + thumbs + "</div></div>" + add + del + "</article>";
+    '<div><p class="note" style="margin-bottom:6px">Fotos (hasta ' + cfg.maxImgs + ')</p><div class="thumbs">' + thumbs + "</div></div>" + add + del + "</article>";
 }
 function logoPrev() {
   var l = cfg.logoData ? cfg.logoData : (cfg.removeLogo ? "" : cfg.logo);
@@ -189,7 +189,7 @@ function custList() {
     return '<article class="card"><div class="edhead"><h2>' + esc(c.code) + '</h2><span class="pill">' + c.orders + (c.orders === 1 ? " pedido" : " pedidos") + "</span></div>" +
       '<div class="kv"><span>Nombre</span><span>' + esc(c.name || "—") + "</span><span>RUC / C.I.</span><span>" + esc(c.ruc || "—") + "</span><span>Teléfono</span><span>" + esc(c.tel || "—") + "</span><span>Dirección</span><span>" + esc(c.dir || "—") + "</span><span>Correo</span><span>" + esc(c.mail || "—") + "</span><span>Ubicación</span><span>" + mapLink(c.map) + "</span><span>Último pedido</span><span>" + esc(fmtDate(c.last)) + "</span></div>" +
       (ord.pins[c.code] ? '<p class="status ok" role="status">Clave nueva: <b>' + esc(ord.pins[c.code]) + "</b>. Enviásela al cliente; no se vuelve a mostrar.</p>" : "") +
-      '<button class="btn ghost small" type="button" data-act="resetpin" data-code="' + esc(c.code) + '">' + (c.hasPin ? "Generar clave nueva" : "Generar clave de cliente") + "</button></article>";
+      (cfg.portal ? '<button class="btn ghost small" type="button" data-act="resetpin" data-code="' + esc(c.code) + '">' + (c.hasPin ? "Generar clave nueva" : "Generar clave de cliente") + "</button>" : "") + "</article>";
   }).join("");
 }
 function ordersHtml(which) {
@@ -199,6 +199,15 @@ function ordersHtml(which) {
   else h += '<p class="note">' + (which === "ord" ? ord.totals.orders || 0 : ord.totals.customers || 0) + " en total. Se muestran los más recientes.</p>" +
     '<label class="f" for="q">Buscar<input type="search" id="q" value="' + esc(q) + '" placeholder="Código, nombre o RUC"></label>' +
     '<div class="row"><button class="btn ghost small" type="button" data-act="reload">Actualizar</button><button class="btn ghost small" type="button" data-act="' + (which === "ord" ? "csvo" : "csvc") + '">Descargar para Excel (CSV)</button></div>';
+  if (which === "cust" && !ord.loading) {
+    h += '<h2 style="margin-top:6px">Nuevo cliente</h2><p class="note">Creá un cliente' + (cfg.portal ? ' y su clave para que entre a "Soy cliente: ver mis pedidos"' : "") + '.</p>' +
+      '<label class="f" for="ncName">Nombre o razón social *<input type="text" id="ncName" autocomplete="off"></label>' +
+      '<label class="f" for="ncRuc">RUC o C.I.<input type="text" id="ncRuc" autocomplete="off"></label>' +
+      '<label class="f" for="ncTel">Teléfono<input type="tel" id="ncTel" autocomplete="off"></label>' +
+      (cfg.portal ? '<label class="f" for="ncPin">Clave de cliente (4 a 20 caracteres; vacía = se genera sola)<input type="text" id="ncPin" autocomplete="off" maxlength="20"></label>' : '<p class="note">Tu plan no incluye el portal "Mis pedidos" para clientes, por eso no se crean claves.</p>') +
+      '<button class="btn small" type="button" data-act="newcust">Crear cliente</button>' +
+      (ord.created ? '<p class="status ok" role="status">Cliente creado: <b>' + esc(ord.created.code) + "</b>" + (ord.created.pin ? " · clave: <b>" + esc(ord.created.pin) + "</b>. Enviásela al cliente; no se vuelve a mostrar." : ".") + "</p>" : "");
+  }
   return h + "</section>" + (ord.loading ? "" : '<div id="res" style="display:flex;flex-direction:column;gap:14px">' + (which === "ord" ? ordList() : custList()) + "</div>");
 }
 function appHtml() {
@@ -222,7 +231,8 @@ function catHtml() {
     '<label class="f" for="ot">Título del pedido<input type="text" id="ot" data-cfg="orderTitle" maxlength="40" value="' + esc(cfg.orderTitle) + '" placeholder="Nuevo pedido"></label></div>' +
     '<label class="check" for="bill"><input type="checkbox" id="bill" data-cfg="billing"' + (cfg.billing ? " checked" : "") + '> Pedir datos para la factura (nombre y RUC o C.I.)</label></section>' +
     cfg.products.map(function (p, i) { return editorCard(p, i, cfg.products.length); }).join("") +
-    '<button class="btn" type="button" data-act="add">+ Agregar producto</button>' +
+    (cfg.products.length >= cfg.max ? '<p class="status warn" role="status">' + esc(cfg.planName) + ": llegaste al límite de " + cfg.max + ' artículos. Para cargar más, pedí un plan mayor.</p>' : '<p class="note">' + esc(cfg.planName) + ": " + cfg.products.length + " de " + (cfg.max >= 1000 ? "ilimitados" : cfg.max) + " artículos.</p>") +
+    '<button class="btn" type="button" data-act="add"' + (cfg.products.length >= cfg.max ? " disabled" : "") + ">+ Agregar producto</button>" +
     '<section class="card"><h2>Enviar catálogo por WhatsApp</h2><p class="note">Enlace de tu catálogo: <b>' + esc(catalogUrl()) + '</b></p>' +
     '<label class="f" for="rcpt">WhatsApp del destinatario<input type="tel" id="rcpt" data-cfg="rcpt" value="' + esc(rcpt) + '" placeholder="595981123456"></label>' +
     '<label class="f" for="smsg">Mensaje<textarea id="smsg" rows="3" data-cfg="sendMsg">' + esc(sendMsg) + "</textarea></label>" +
@@ -247,6 +257,15 @@ async function loadOrders() {
     ord.err = e.message;
   }
   ord.loading = false; render();
+}
+async function newCust() {
+  var v = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ""; };
+  try {
+    var d = await api("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, action: "newcust", name: v("ncName"), ruc: v("ncRuc"), tel: v("ncTel"), pin: v("ncPin") }) });
+    ord.created = d; ord.err = "";
+    await loadOrders(); ord.created = d; render(); return;
+  } catch (e) { ord.err = e.message; }
+  render();
 }
 async function resetPin(code) {
   try {
@@ -343,7 +362,7 @@ async function setLogo(file) {
   render();
 }
 async function addPhotos(p, files) {
-  var list = Array.prototype.slice.call(files, 0, Math.max(0, 3 - p.imgs.length)), bad = false;
+  var list = Array.prototype.slice.call(files, 0, Math.max(0, cfg.maxImgs - p.imgs.length)), bad = false;
   msg = "Preparando fotos…"; msgKind = ""; updateBar();
   for (var i = 0; i < list.length; i++) { try { p.imgs.push(await shrink(list[i])); } catch (e) { bad = true; } }
   dirty = true; msg = bad ? "No se pudo leer una de las fotos." : ""; msgKind = bad ? "bad" : "";
@@ -387,6 +406,7 @@ app.addEventListener("click", function (e) {
   if (act === "tab-cat") { tab = "cat"; render(); return; }
   if (act === "tab-ord" || act === "tab-cust") { tab = act === "tab-ord" ? "ord" : "cust"; q = ""; if (!ord.loaded) loadOrders(); else render(); return; }
   if (act === "reload") { loadOrders(); return; }
+  if (act === "newcust") { newCust(); return; }
   if (act === "resetpin") { resetPin(b.getAttribute("data-code")); return; }
   if (act === "toggle") { var cd = b.getAttribute("data-code"); openOrder = openOrder === cd ? "" : cd; render(); return; }
   if (act === "csvo") {
