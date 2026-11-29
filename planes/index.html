@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Adquirir la App</title>
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="/img/favicon-16.png"><link rel="apple-touch-icon" href="/img/apple-touch-icon.png"><meta name="theme-color" content="#0f7a52">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+[hidden]{display:none!important}
+:root{--bg:#eef2f0;--surface:#fff;--fg:#14211c;--muted:#5b6b64;--line:#d9e1dd;--green:#0f7a52;--green-soft:#e0f2ea;--orange:#d95700;--orange-soft:#fff1e6;--blue:#0b6bc2;--font-display:"Space Grotesk","Segoe UI",system-ui,sans-serif;--font-body:"Inter","Segoe UI",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1714;--surface:#18231e;--fg:#e8efec;--muted:#9fb0a8;--line:#2a3a33;--green:#3ccf91;--green-soft:#163a2b;--orange:#ff8a3d;--orange-soft:#3a2412;--blue:#5aa9f0}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 var(--font-body);padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:1040px;margin:0 auto}
+header{text-align:center;margin-bottom:22px}header img{width:110px;height:auto}
+h1{font:700 clamp(1.5rem,4vw,2.2rem)/1.15 var(--font-display);margin:8px 0;text-wrap:balance}
+.lead{color:var(--muted);max-width:560px;margin:0 auto}
+.who{max-width:560px;margin:0 auto 22px;display:grid;gap:10px;grid-template-columns:1fr 1fr}
+.who label{display:flex;flex-direction:column;gap:4px;font-size:.82rem;color:var(--muted);font-weight:500;min-width:0}
+.who input{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-width:0}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;align-items:stretch}
+.plan{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:24px 22px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.plan.pop{border:2px solid var(--orange);box-shadow:0 10px 30px rgba(217,87,0,.15)}
+.tag{position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:var(--orange);color:#fff;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:4px 12px;border-radius:99px;white-space:nowrap}
+.k{font:700 .8rem var(--font-body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.plan h2{font:700 1.5rem var(--font-display);margin:0}
+.price{font:700 2rem var(--font-display);color:var(--green)}.plan.pop .price{color:var(--orange)}.price small{font:500 .9rem var(--font-body);color:var(--muted)}
+.lim{background:var(--green-soft);border-radius:12px;padding:10px 14px;font-weight:600}.plan.pop .lim{background:var(--orange-soft)}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px;flex:1}
+li{display:flex;gap:10px;font-size:.95rem}li::before{content:"✓";flex:none;width:22px;height:22px;border-radius:50%;background:var(--green);color:#fff;font-size:.8rem;display:grid;place-items:center;margin-top:1px}
+.plan.pop li::before{background:var(--orange)}
+li.no{color:var(--muted);opacity:.75}li.no::before{content:"✕";background:var(--line);color:var(--muted)}
+.btn{font:600 1rem var(--font-body);background:var(--green);color:#fff;border:0;border-radius:12px;padding:13px 16px;cursor:pointer;text-align:center}
+.plan.pop .btn{background:var(--orange)}
+@media (prefers-color-scheme:dark){.btn{color:#06281a}.plan.pop .btn{color:#2a1200}li::before{color:#06281a}.plan.pop li::before{color:#2a1200}li.no::before{color:var(--muted)}.tag{color:#2a1200}}
+.note{color:var(--muted);font-size:.85rem;text-align:center;margin:18px 0 0}
+.terms{text-align:center;font-weight:600;font-size:.9rem;margin:14px 0 0}.terms a{color:var(--green);text-decoration:underline}
+a.back{display:inline-block;margin-top:18px;color:var(--green);font-weight:600}
+@media (max-width:520px){.who{grid-template-columns:1fr}}
+</style></head>
+<body><main>
+<header><img src="/img/logo.png" alt="Vida Libre Catálogo" width="110" height="108"><h1>Adquirí la app para tu negocio</h1><p class="lead">Elegí tu plan y te escribimos por WhatsApp para dejar tu catálogo funcionando.</p></header>
+
+<div class="who">
+  <label>Tu nombre (opcional)<input id="nom" autocomplete="name" maxlength="60"></label>
+  <label>Nombre de tu negocio (opcional)<input id="neg" autocomplete="organization" maxlength="60"></label>
+</div>
+
+<div class="plans" id="plans"></div>
+<p class="note">Los tres planes tienen las mismas funciones básicas. Cambian la cantidad de artículos, de fotos por artículo y el acceso al portal de clientes.</p>
+<p class="terms">Al crear tu cuenta aceptás nuestros <a href="/terminos">términos y condiciones</a></p>
+<p style="text-align:center"><a class="back" href="/">← Volver al inicio</a></p>
+</main>
+<script>
+// Para cambiar los precios, editá el campo "price" (texto libre). Para el número de WhatsApp, cambiá WA.
+var WA = "595975635770";
+var COMMON = ["Catálogo online con pedidos por WhatsApp", "Tu nombre, logo y color", "Ofertas y descuentos en cada producto", "Datos de facturación y ubicación de Google Maps para delivery", "Código de pedido y código de cliente", "Panel para cargar productos y ver pedidos", "Descarga de pedidos y clientes para Excel"];
+var PLANS = [
+  { key: "A", name: "Gratuito", tier: "Plan A", price: "Gratis", per: "", limit: "Hasta 10 artículos", photos: "1 foto por artículo", portal: false, pop: false },
+  { key: "B", name: "Emprendedor", tier: "Plan B", price: "50.000 Gs.", per: "", limit: "Hasta 100 artículos", photos: "Hasta 3 fotos por artículo", portal: true, pop: true },
+  { key: "C", name: "Empresario", tier: "Plan C", price: "100.000 Gs.", per: "", limit: "Artículos ilimitados", photos: "Hasta 5 fotos por artículo", portal: true, pop: false }
+];
+function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+document.getElementById("plans").innerHTML = PLANS.map(function (p, i) {
+  return '<article class="plan' + (p.pop ? " pop" : "") + '">' + (p.pop ? '<span class="tag">Más popular</span>' : "") +
+    '<div class="k">' + esc(p.tier) + '</div><h2>' + esc(p.name) + '</h2><div class="price">' + esc(p.price) + (p.per ? ' <small>' + esc(p.per) + "</small>" : "") + '</div>' +
+    '<div class="lim">' + esc(p.limit) + '</div><ul><li>' + esc(p.photos) + '</li>' + COMMON.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + '<li' + (p.portal ? "" : ' class="no"') + '>Portal “Mis pedidos” para tus clientes (con clave de cliente)</li></ul>' +
+    '<button class="btn" type="button" data-i="' + i + '">Elegir Plan ' + esc(p.key) + "</button></article>";
+}).join("");
+document.getElementById("plans").addEventListener("click", function (e) {
+  var b = e.target.closest("[data-i]"); if (!b) return;
+  var p = PLANS[+b.getAttribute("data-i")], nom = document.getElementById("nom").value.trim(), neg = document.getElementById("neg").value.trim();
+  var t = "Hola, quiero adquirir la app *Vida Libre Catálogo*.\n\n*Plan solicitado:* " + p.tier + " " + p.name + " (" + p.limit.toLowerCase() + ")";
+  if (nom) t += "\n*Nombre:* " + nom;
+  if (neg) t += "\n*Negocio:* " + neg;
+  t += "\n\nQuedo atento/a a los pasos para empezar. ¡Gracias!";
+  window.open("https://wa.me/" + WA + "?text=" + encodeURIComponent(t), "_blank", "noopener");
+});
+</script></body></html>
