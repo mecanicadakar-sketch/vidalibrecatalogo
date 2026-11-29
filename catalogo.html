@@ -89,6 +89,10 @@ h1 { font-family: var(--font-display); font-size: 1.25rem; margin: 0; letter-spa
 .gallery.g3 { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; }
 .gallery img { width: 100%; height: 100%; object-fit: cover; display: block; min-height: 0; }
 .gallery.g3 img:first-child { grid-row: span 2; }
+.gallery.g4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.gallery.g5 { grid-template-columns: repeat(6, 1fr); grid-template-rows: 1fr 1fr; }
+.gallery.g5 img:nth-child(-n+2) { grid-column: span 3; }
+.gallery.g5 img:nth-child(n+3) { grid-column: span 2; }
 .body { padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 10px; }
 .card h2 { font-family: var(--font-display); font-size: 1.1rem; margin: 0; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
 .desc { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
@@ -194,6 +198,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
       <label class="f" for="dir">Dirección o ciudad<input type="text" id="dir" autocomplete="street-address" placeholder="Ej: Barrio Centro, Encarnación"></label>
       <label class="f" for="mail">Correo (opcional)<input type="text" id="mail" inputmode="email" autocomplete="email" placeholder="correo@ejemplo.com"></label>
     </div>
+    <label class="f" id="claveRow" for="clave">Creá tu clave para ver tus pedidos (opcional)<input type="text" id="clave" autocomplete="off" maxlength="20" placeholder="De 4 a 20 caracteres. Si la dejás vacía, te damos una"></label>
     <label class="f" for="mapa">Ubicación para el delivery (Google Maps, opcional)<input type="text" id="mapa" inputmode="url" autocomplete="off" placeholder="Pegá el enlace de Google Maps"></label>
     <button class="btn ghost" type="button" id="geoBtn" data-act="geo">📍 Usar mi ubicación actual</button>
     <p class="note" id="geoNote" hidden></p>
@@ -277,7 +282,7 @@ function ph(id) {
   return "data:image/svg+xml," + encodeURIComponent(svg);
 }
 function cardHtml(p) {
-  var imgs = (p.imgs || []).slice(0, 3);
+  var imgs = (p.imgs || []).slice(0, 5);
   if (!imgs.length) imgs = [ph(p.id)];
   var gal = '<div class="gallery g' + imgs.length + '">' + imgs.map(function (s, i) { return '<img src="' + esc(s) + '" alt="' + esc(p.name) + ", foto " + (i + 1) + '" loading="lazy">'; }).join("") + "</div>";
   var offer = p.offer ? '<div class="offer">' + esc(p.offer) + "</div>" : '<div class="offer empty">Sin oferta por ahora</div>';
@@ -364,12 +369,14 @@ function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function deviceId() { var d = lsGet("vl-dev"); if (!d) { d = Math.random().toString(36).slice(2) + Date.now().toString(36); lsSet("vl-dev", d); } return d; }
 function remembered() { try { return JSON.parse(lsGet("vl-c-" + SLUG) || "null"); } catch (e) { return null; } }
 function prefill() {
+  if (D.portal === false) document.getElementById("claveRow").hidden = true;
   var r = remembered(); if (!r) return;
   [["cliente", "name"], ["ruc", "ruc"], ["tel", "tel"], ["dir", "dir"], ["mail", "mail"], ["mapa", "map"]].forEach(function (p) {
     var el = document.getElementById(p[0]); if (el && !el.value && r[p[1]]) el.value = r[p[1]];
   });
   var k = document.getElementById("known");
-  if (r.code) { k.hidden = false; k.innerHTML = "Tu código de cliente: " + esc(r.code) + ' · <a href="/cliente?c=' + encodeURIComponent(SLUG) + '">Ver mis pedidos</a>'; }
+  if (r.pin || D.portal === false) document.getElementById("claveRow").hidden = true;
+  if (r.code) { k.hidden = false; k.innerHTML = "Tu código de cliente: " + esc(r.code) + (D.portal === false ? "" : ' · <a href="/cliente?c=' + encodeURIComponent(SLUG) + '">Ver mis pedidos</a>'); }
 }
 function geoHere() {
   var note = document.getElementById("geoNote"), btn = document.getElementById("geoBtn");
@@ -389,7 +396,7 @@ async function submitOrder() {
   if (!billingOk()) return;
   var btn = document.getElementById("submit"), toast = document.getElementById("toast"), plain = document.getElementById("plain");
   btn.disabled = true; btn.textContent = "Enviando…"; plain.hidden = true;
-  var customer = { name: val("cliente"), ruc: val("ruc"), tel: val("tel"), dir: val("dir"), mail: val("mail"), map: val("mapa") };
+  var customer = { name: val("cliente"), ruc: val("ruc"), tel: val("tel"), dir: val("dir"), mail: val("mail"), map: val("mapa"), pin: val("clave") };
   try {
     var r = await fetch("/api/order", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ c: SLUG, items: Object.keys(sel).map(function (k) { return { id: +k, qty: sel[k] }; }), customer: customer, notes: val("notas"), device: deviceId() }) });
@@ -397,10 +404,11 @@ async function submitOrder() {
     if (!r.ok) throw new Error(d.error || "No se pudo registrar el pedido.");
     var prev = remembered() || {};
     var pinNow = d.customerPin || (prev.code === d.customerCode ? prev.pin : "") || "";
-    lsSet("vl-c-" + SLUG, JSON.stringify(Object.assign({ code: d.customerCode, pin: pinNow }, customer)));
-    document.getElementById("pinBox").hidden = !pinNow;
+    lsSet("vl-c-" + SLUG, JSON.stringify(Object.assign({}, customer, { code: d.customerCode, pin: pinNow })));
+    document.getElementById("pinBox").hidden = !pinNow || D.portal === false;
     document.getElementById("pinv").textContent = pinNow;
     document.getElementById("pinNote").textContent = pinNow ? " y tu clave" : "";
+    document.getElementById("myOrders").hidden = D.portal === false;
     document.getElementById("myOrders").href = "/cliente?c=" + encodeURIComponent(SLUG);
     finalMsg = orderMessage({ order: d.orderCode, customer: d.customerCode, total: d.total });
     document.getElementById("oc").textContent = d.orderCode;

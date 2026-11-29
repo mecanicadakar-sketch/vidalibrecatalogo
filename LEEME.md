@@ -25,12 +25,28 @@ Cada comercio tiene su propio catálogo, con su nombre, logo, color, textos y cl
 4. El gerente entra a `/admin` con su identificador y clave. Lo primero que tiene que cargar es el **WhatsApp que recibe los pedidos** (si no se lo cargó al crear el comercio), y después personaliza todo y toca **Guardar y publicar**.
 
 ## Códigos de pedido y de cliente
-- Cuando un cliente toca **Enviar pedido**, la app guarda el pedido y le asigna un **código de pedido** (`P-0001`, `P-0002`, …) y un **código de cliente** (`C-0001`, `C-0002`, …). Cada comercio tiene su propia numeración.
+- Cuando un cliente toca **Enviar pedido**, la app guarda el pedido y le asigna un **código de pedido** (`P-0001`, `P-0002`, …) y un **código de cliente** (`C-482715`, `C-109834`, …). Los pedidos se numeran en orden, por comercio. Los códigos de cliente son al azar (6 números) y no se repiten dentro del comercio. Los clientes que ya tenían código (C-0001, etc.) lo conservan.
 - El cliente ve los dos códigos en pantalla y recién después toca **Enviar por WhatsApp**. El mensaje llega con los códigos incluidos.
 - Si el mismo cliente vuelve a pedir, conserva su código. Se lo reconoce por su RUC o C.I. (o por su teléfono si no pone RUC), aunque pida desde otro celular. En su propio celular, la app le recuerda los datos y su código.
 - Si por algún problema de internet no se puede registrar el pedido, el cliente puede enviarlo igual por WhatsApp, pero sin código.
 - En el panel del gerente, las pestañas **Pedidos** y **Clientes** muestran todo ordenado por código. Se puede buscar por código, nombre o RUC, ver el detalle de cada pedido, cambiar su estado (nuevo, preparando, entregado, cancelado), escribirle al cliente por WhatsApp y descargar la lista para Excel (CSV).
 - Si se elimina un comercio desde `/super`, se borran también sus pedidos y clientes.
+
+## Planes y venta de la app (`/planes`)
+- En la portada, el botón **Adquirir la App** abre la página de planes. Al tocar **Elegir Plan**, se abre WhatsApp hacia +595975635770 con la solicitud ya escrita (plan, y nombre y negocio si el interesado los completó).
+
+| | Plan A Gratuito | Plan B Emprendedor | Plan C Empresario |
+|---|---|---|---|
+| Precio | Gratis | 50.000 Gs. | 100.000 Gs. |
+| Artículos | hasta 10 | hasta 100 | ilimitados (tope técnico: 1000) |
+| Fotos por artículo | 1 | hasta 3 | hasta 5 |
+| Portal "Mis pedidos" y clave de cliente | No | Sí | Sí |
+
+- Los límites **se cumplen en la app**. Al crear un comercio en `/super` elegís su plan (por defecto, Gratuito) y lo cambiás cuando quieras con **Editar**. Los comercios creados antes de esta versión quedan con el Plan C.
+- En el **Plan A** no se crean claves de cliente: el formulario del pedido no pide clave, el catálogo no ofrece "Ver mis pedidos", el gerente no ve el campo de clave en **Clientes** y el portal `/cliente` responde que no está disponible. El cliente igual recibe su código de pedido y de cliente, y el gerente igual ve todo en su panel.
+- Si un comercio pasa de plan A a B o C, sus clientes reciben la clave en su próximo pedido, o el gerente se la genera en **Clientes**.
+- Si un comercio baja de plan y tiene más fotos o artículos de los permitidos, no puede publicar hasta ajustarlos.
+- Para cambiar los precios, abrí `planes/index.html` y editá el campo `price` de cada plan. El número de WhatsApp está en `WA`, al principio del script.
 
 ## Ubicación para el delivery
 - En el formulario del pedido hay un campo **Ubicación para el delivery (Google Maps)**. El cliente puede pegar un enlace de Google Maps o tocar **Usar mi ubicación actual** (el celular le pide permiso).
@@ -38,16 +54,18 @@ Cada comercio tiene su propio catálogo, con su nombre, logo, color, textos y cl
 - El campo es opcional y se muestra aunque el comercio no pida datos de factura.
 
 ## Portal del cliente (`/cliente`)
-- En la portada hay un botón **Soy cliente: ver mis pedidos**. El cliente escribe el identificador del comercio, su código de cliente (`C-0001`) y su **clave de cliente** (6 números).
-- La clave se genera sola con el primer pedido y se muestra en pantalla junto a los códigos. En ese mismo celular queda guardada. Desde el catálogo también hay un enlace **Ver mis pedidos** que ya trae el comercio cargado: `/cliente?c=identificador`.
+- En la portada hay un botón **Soy cliente: ver mis pedidos**. El cliente escribe su código de cliente (`C-482715`) **o su RUC / C.I.**, y su clave. Si entra desde el enlace del catálogo (`/cliente?c=identificador`), el comercio ya viene cargado.
+- **Cómo se crea la clave:** de dos maneras.
+  1. El cliente la elige en el formulario del pedido (campo "Creá tu clave", de 4 a 20 caracteres). Si lo deja vacío, la app le genera una de 6 números. Se muestra en pantalla junto a los códigos.
+  2. El gerente crea al cliente en **Clientes → Nuevo cliente**, con su nombre, RUC, teléfono y una clave (o se genera sola). La clave se muestra una sola vez para enviársela al cliente.
 - El cliente ve sus pedidos con productos, total y estado (Recibido, En preparación, Entregado, Cancelado), y puede escribirle al comercio por WhatsApp.
-- Si un cliente pierde su clave, o es un cliente anterior a esta versión (no tiene clave), el gerente entra a **Clientes** y toca **Generar clave nueva**. La clave aparece una sola vez para que se la envíe.
+- Si un cliente pierde su clave, o es un cliente anterior a esta versión, el gerente entra a **Clientes** y toca **Generar clave nueva** en su ficha.
 
 ## Qué puede editar cada gerente
 - Nombre del negocio, logo, color principal y WhatsApp que recibe los pedidos.
 - Texto debajo del nombre, mensaje de bienvenida, moneda y título del pedido.
 - Pedir o no los datos de factura.
-- Productos: título, descripción, precio, precio anterior, oferta, hasta 3 fotos y orden.
+- Productos: título, descripción, precio, precio anterior, oferta, hasta 5 fotos (según el plan) y orden.
 - Su propia clave.
 - Ver y gestionar pedidos y clientes (pestañas Pedidos y Clientes).
 - Enviar el catálogo por WhatsApp a un cliente.
