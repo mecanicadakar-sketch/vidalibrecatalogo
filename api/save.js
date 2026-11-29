@@ -1,8 +1,7 @@
 // POST /api/save {slug, password, settings:{name,color,admin,logo,removeLogo,newPassword}, products:[...]}
 // Cada foto llega como data:image/... (nueva) o como /api/img?c=..&id=..&i=.. (ya guardada).
-const { redis, parse, verifyShop, hashPw, readCatalog, sendError, slugOf, shopKey, logoKey, metaKey, prodKey } = require("./_lib");
+const { redis, parse, verifyShop, PLANS, planOf, hashPw, readCatalog, sendError, slugOf, shopKey, logoKey, metaKey, prodKey } = require("./_lib");
 
-const MAX_PRODUCTS = 60;
 const str = (s, n) => String(s == null ? "" : s).slice(0, n);
 const num = (v) => Math.max(0, Math.min(999999999, parseInt(v, 10) || 0));
 
@@ -15,7 +14,9 @@ module.exports = async (req, res) => {
     if (!shop) return res.status(401).json({ error: "Negocio o clave incorrectos." });
 
     const list = Array.isArray(body.products) ? body.products : null;
-    if (!list || list.length > MAX_PRODUCTS) return res.status(400).json({ error: "Lista de productos inválida." });
+    const plan = PLANS[planOf(shop)];
+    if (!list) return res.status(400).json({ error: "Lista de productos inválida." });
+    if (list.length > plan.max) return res.status(400).json({ error: "Tu " + plan.name + " permite hasta " + plan.max + " artículos. Quitá algunos o pedí un plan mayor." });
 
     // Datos del negocio
     const s = body.settings && typeof body.settings === "object" ? body.settings : {};
@@ -68,7 +69,7 @@ module.exports = async (req, res) => {
       if (!(id > 0) || seen.has(id)) id = nextId++;
       seen.add(id);
       const imgs = [];
-      for (const u of (Array.isArray(p.imgs) ? p.imgs : []).slice(0, 3)) {
+      for (const u of (Array.isArray(p.imgs) ? p.imgs : []).slice(0, plan.maxImgs)) {
         if (typeof u !== "string") continue;
         if (/^data:image\/(jpeg|png|webp);base64,/.test(u) && u.length < 700000) { imgs.push(u); continue; }
         const m = u.match(/^\/api\/img\?c=([a-z0-9-]+)&id=(\d+)&i=(\d)/);

@@ -124,6 +124,14 @@ const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,30}$/;
 const slugOf = (s) => { s = String(s || "").toLowerCase().trim(); return SLUG_RE.test(s) ? s : ""; };
 const newSlugOk = (s) => SLUG_RE.test(s) && !RESERVED.has(s);
 
+// Planes de la app. Los negocios sin plan guardado (anteriores) quedan con el plan Empresario.
+const PLANS = {
+  gratis: { name: "Plan A · Gratuito", max: 10, maxImgs: 1, portal: false },
+  emprendedor: { name: "Plan B · Emprendedor", max: 100, maxImgs: 3, portal: true },
+  empresario: { name: "Plan C · Empresario", max: 1000, maxImgs: 5, portal: true },
+};
+const planOf = (shop) => (shop && PLANS[shop.plan] ? shop.plan : "empresario");
+
 const KEY_SHOPS = "vl:shops";
 const shopKey = (slug) => "vl:shop:" + slug;
 const logoKey = (slug) => "vl:logo:" + slug;
@@ -138,6 +146,15 @@ const custsSet = (slug) => "vl:" + slug + ":custs";
 const pad = (prefix, n) => prefix + "-" + String(n).padStart(4, "0");
 const codeNum = (c) => parseInt(String(c).split("-")[1], 10) || 0;
 
+// Código de cliente al azar (C-482715). Se revisa que no exista ya en ese comercio.
+async function newCustCode(slug) {
+  for (let i = 0; i < 20; i++) {
+    const code = "C-" + crypto.randomInt(100000, 1000000);
+    const [taken] = await redis([["GET", custKey(slug, code)]]);
+    if (!taken) return code;
+  }
+  throw new Error("No se pudo generar un código de cliente libre.");
+}
 async function getShop(slug) {
   if (!slug) return null;
   const [raw] = await redis([["GET", shopKey(slug)]]);
@@ -162,7 +179,7 @@ async function readCatalog(slug, shop) {
     if (!p) return;
     const n = Array.isArray(p.imgs) ? p.imgs.length : 0;
     const imgs = [];
-    for (let k = 0; k < n && k < 3; k++) imgs.push("/api/img?c=" + slug + "&id=" + id + "&i=" + k + "&v=" + (p.v || 0));
+    for (let k = 0; k < n && k < PLANS[planOf(shop)].maxImgs; k++) imgs.push("/api/img?c=" + slug + "&id=" + id + "&i=" + k + "&v=" + (p.v || 0));
     products.push({ id, name: p.name || "", desc: p.desc || "", price: p.price || 0, old: p.old || 0, offer: p.offer || "", imgs });
   });
   return {
@@ -176,6 +193,7 @@ async function readCatalog(slug, shop) {
     currency: shop.currency || "Gs.",
     orderTitle: shop.orderTitle || "Nuevo pedido",
     billing: shop.billing !== false,
+    plan: planOf(shop), planName: PLANS[planOf(shop)].name, maxProducts: PLANS[planOf(shop)].max, maxImgs: PLANS[planOf(shop)].maxImgs, portal: PLANS[planOf(shop)].portal,
     products,
   };
 }
@@ -188,6 +206,6 @@ function sendError(res, e) {
 }
 
 module.exports = {
-  redis, parse, masterOk, hashPw, checkPw, slugOf, newSlugOk, getShop, verifyShop, readCatalog, sendError,
+  redis, parse, masterOk, hashPw, checkPw, slugOf, newSlugOk, getShop, verifyShop, readCatalog, sendError, newCustCode, PLANS, planOf,
   KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad, codeNum,
 };

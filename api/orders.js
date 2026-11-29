@@ -1,6 +1,6 @@
 // POST /api/orders {slug, password, action:"list"|"status", ...}: pedidos y clientes de un comercio.
 const crypto = require("crypto");
-const { redis, parse, verifyShop, hashPw, sendError, slugOf, custKey, ordKey, ordersSet, custsSet, codeNum } = require("./_lib");
+const { redis, parse, verifyShop, hashPw, newCustCode, PLANS, planOf, sendError, slugOf, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad, codeNum } = require("./_lib");
 
 const STATUS = ["nuevo", "preparando", "entregado", "cancelado"];
 
@@ -23,9 +23,30 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true });
     }
 
+    if (b.action === "newcust") {
+      const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+      const norm = (s) => String(s || "").replace(/[^0-9a-z]/gi, "").toLowerCase();
+      const name = clean(b.name, 80), ruc = clean(b.ruc, 30), tel = clean(b.tel, 30), mine = clean(b.pin, 20);
+      if (!name) return res.status(400).json({ error: "Escribí el nombre del cliente." });
+      if (mine && mine.length < 4) return res.status(400).json({ error: "La clave debe tener al menos 4 caracteres." });
+      const key = norm(ruc) ? "r" + norm(ruc) : norm(tel) ? "t" + norm(tel) : "";
+      if (key) {
+        const [found] = await redis([["GET", custIdx(slug, key)]]);
+        if (found) return res.status(409).json({ error: "Ese cliente ya existe: " + found + ". Entrá a su ficha y generá una clave nueva." });
+      }
+      const code = await newCustCode(slug), pin = mine || String(crypto.randomInt(100000, 1000000));
+      const portal = PLANS[planOf(shop)].portal;
+      const rec = { code, created: Date.now(), orders: 0, name, ruc, tel, dir: "", mail: "", map: "", pw: portal ? hashPw(pin) : "", idx: key };
+      const cmds = [["SET", custKey(slug, code), JSON.stringify(rec)], ["SADD", custsSet(slug), code]];
+      if (key) cmds.push(["SET", custIdx(slug, key), code]);
+      await redis(cmds);
+      return res.status(200).json({ code, pin: portal ? pin : "" });
+    }
+
     if (b.action === "resetpin") {
       const code = String(b.code || "");
       if (!/^C-\d+$/.test(code)) return res.status(400).json({ error: "Datos inválidos." });
+      if (!PLANS[planOf(shop)].portal) return res.status(403).json({ error: "Tu plan no incluye el portal de clientes." });
       const [raw] = await redis([["GET", custKey(slug, code)]]);
       const c = parse(raw);
       if (!c) return res.status(404).json({ error: "No existe ese cliente." });
@@ -37,11 +58,11 @@ module.exports = async (req, res) => {
 
     const [oc, cc] = await redis([["SMEMBERS", ordersSet(slug)], ["SMEMBERS", custsSet(slug)]]);
     const oCodes = (oc || []).sort((x, y) => codeNum(y) - codeNum(x)).slice(0, 150);
-    const cCodes = (cc || []).sort((x, y) => codeNum(y) - codeNum(x)).slice(0, 500);
+    const cCodes = (cc || []).slice(0, 3000);
     const oRows = oCodes.length ? (await redis([["MGET", ...oCodes.map((c) => ordKey(slug, c))]]))[0] || [] : [];
     const cRows = cCodes.length ? (await redis([["MGET", ...cCodes.map((c) => custKey(slug, c))]]))[0] || [] : [];
     const orders = oRows.map(parse).filter(Boolean);
-    const customers = cRows.map(parse).filter(Boolean).map((c) => ({ code: c.code, name: c.name, ruc: c.ruc, tel: c.tel, dir: c.dir, mail: c.mail, map: c.map, orders: c.orders || 0, created: c.created, last: c.last, hasPin: !!c.pw }));
+    const customers = cRows.map(parse).filter(Boolean).sort((x, y) => (y.last || y.created || 0) - (x.last || x.created || 0)).slice(0, 500).map((c) => ({ code: c.code, name: c.name, ruc: c.ruc, tel: c.tel, dir: c.dir, mail: c.mail, map: c.map, orders: c.orders || 0, created: c.created, last: c.last, hasPin: !!c.pw }));
     return res.status(200).json({ orders, customers, totals: { orders: (oc || []).length, customers: (cc || []).length } });
   } catch (e) {
     return sendError(res, e);

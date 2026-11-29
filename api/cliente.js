@@ -1,5 +1,5 @@
 // POST /api/cliente {c, code, pin}: el cliente ve sus pedidos con su código y su clave de cliente.
-const { redis, parse, getShop, checkPw, slugOf, sendError, custKey, ordKey, ordersSet, pad, codeNum } = require("./_lib");
+const { redis, parse, getShop, checkPw, PLANS, planOf, slugOf, sendError, custKey, custIdx, ordKey, ordersSet, pad, codeNum } = require("./_lib");
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "Método no permitido." });
@@ -7,12 +7,20 @@ module.exports = async (req, res) => {
   const slug = slugOf(b.c);
   const fail = async (msg) => { await new Promise((r) => setTimeout(r, 700)); return res.status(401).json({ error: msg || "Código o clave incorrectos." }); };
   try {
-    const n = parseInt(String(b.code || "").replace(/\D/g, ""), 10);
-    if (!slug || !(n > 0)) return fail();
+    const idRaw = String(b.code || "").trim();
+    if (!slug || !idRaw) return fail();
     const shop = await getShop(slug);
-    const code = pad("C", n);
-    const [raw] = shop ? await redis([["GET", custKey(slug, code)]]) : [null];
-    const cust = parse(raw);
+    if (shop && !PLANS[planOf(shop)].portal) return fail("El portal de clientes no está disponible en este comercio. Consultá tu pedido por WhatsApp.");
+    let code = "", cust = null;
+    if (shop) {
+      // Puede venir el código (C-0001) o el RUC / C.I. con el que hizo el pedido.
+      const asCode = /^c-?\d+$/i.test(idRaw) ? pad("C", parseInt(idRaw.replace(/\D/g, ""), 10)) : "";
+      const nr = idRaw.replace(/[^0-9a-z]/gi, "").toLowerCase();
+      if (!asCode && nr) { const [f] = await redis([["GET", custIdx(slug, "r" + nr)]]); if (f) code = f; }
+      if (!code && !asCode && /^\d+$/.test(nr) && parseInt(nr, 10) > 0 && nr.length <= 6) code = pad("C", parseInt(nr, 10));
+      if (asCode) code = asCode;
+      if (code) { const [raw] = await redis([["GET", custKey(slug, code)]]); cust = parse(raw); }
+    }
     if (!shop || !cust) { checkPw(b.pin, "00:00"); return fail(); }
     if (!cust.pw) return fail("Todavía no tenés clave de cliente. Hacé un pedido nuevo y la recibís, o pedísela al comercio.");
     if (!checkPw(String(b.pin || "").trim(), cust.pw)) return fail();

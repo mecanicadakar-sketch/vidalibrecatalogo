@@ -1,7 +1,7 @@
 // POST /api/order {c, items:[{id,qty}], customer:{name,ruc,tel,dir,mail}, notes, device}
 // Registra el pedido y al cliente, y devuelve el código de pedido (P-0001) y el de cliente (C-0001).
 const crypto = require("crypto");
-const { redis, parse, getShop, hashPw, slugOf, sendError, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad } = require("./_lib");
+const { redis, parse, getShop, hashPw, newCustCode, PLANS, planOf, slugOf, sendError, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad } = require("./_lib");
 
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 const norm = (s) => String(s || "").replace(/[^0-9a-z]/gi, "").toLowerCase();
@@ -38,6 +38,8 @@ module.exports = async (req, res) => {
     if (shop.billing !== false && (!cust.name || !cust.ruc)) return res.status(400).json({ error: "Completá tu nombre y tu RUC o C.I." });
     const key = norm(cust.ruc) ? "r" + norm(cust.ruc) : norm(cust.tel) ? "t" + norm(cust.tel) : norm(clean(body.device, 40)) ? "d" + norm(clean(body.device, 40)) : "";
 
+    const wantPin = PLANS[planOf(shop)].portal ? String(c.pin == null ? "" : c.pin).trim() : "";
+    if (wantPin && (wantPin.length < 4 || wantPin.length > 20)) return res.status(400).json({ error: "La clave debe tener entre 4 y 20 caracteres." });
     let rec = null, code = null;
     if (key) {
       const [found] = await redis([["GET", custIdx(slug, key)]]);
@@ -45,8 +47,7 @@ module.exports = async (req, res) => {
     }
     const now = Date.now();
     if (!rec) {
-      const [n] = await redis([["INCR", seqKey(slug, "cust")]]);
-      code = pad("C", n); rec = { code, created: now, orders: 0 };
+      code = await newCustCode(slug); rec = { code, created: now, orders: 0 };
     }
     rec.name = cust.name || rec.name || "";
     rec.ruc = cust.ruc || rec.ruc || "";
@@ -55,7 +56,10 @@ module.exports = async (req, res) => {
     rec.mail = cust.mail || rec.mail || "";
     rec.map = cust.map || rec.map || "";
     let pin = "";
-    if (!rec.pw) { pin = String(crypto.randomInt(100000, 1000000)); rec.pw = hashPw(pin); }
+    if (!rec.pw && PLANS[planOf(shop)].portal) {
+      const mine = wantPin;
+      pin = mine || String(crypto.randomInt(100000, 1000000)); rec.pw = hashPw(pin);
+    }
     rec.orders = (rec.orders || 0) + 1; rec.last = now; rec.idx = key;
 
     const [on] = await redis([["INCR", seqKey(slug, "ord")]]);

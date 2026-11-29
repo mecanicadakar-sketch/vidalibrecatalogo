@@ -1,5 +1,5 @@
 // POST /api/super {password, action, ...}: panel del dueño de la app (alta y baja de negocios).
-const { redis, parse, masterOk, hashPw, newSlugOk, slugOf, sendError, KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet } = require("./_lib");
+const { redis, parse, masterOk, PLANS, planOf, hashPw, newSlugOk, slugOf, sendError, KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet } = require("./_lib");
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "Método no permitido." });
@@ -24,7 +24,7 @@ module.exports = async (req, res) => {
       const [exists] = await redis([["GET", shopKey(slug)]]);
       if (exists) return res.status(409).json({ error: "Ya existe un negocio con ese identificador." });
       const admin = String(b.admin || "").replace(/\D/g, "");
-      const shop = { name, color: "#0f7a52", admin: admin.length >= 9 && admin.length <= 15 ? admin : "", hasLogo: false, lv: 0, pw: hashPw(pass), created: Date.now() };
+      const shop = { name, plan: PLANS[b.plan] ? b.plan : "gratis", color: "#0f7a52", admin: admin.length >= 9 && admin.length <= 15 ? admin : "", hasLogo: false, lv: 0, pw: hashPw(pass), created: Date.now() };
       await redis([["SET", shopKey(slug), JSON.stringify(shop)], ["SADD", KEY_SHOPS, slug]]);
       return res.status(200).json({ shops: await listShops() });
     }
@@ -39,6 +39,7 @@ module.exports = async (req, res) => {
       if (name.length < 2) return res.status(400).json({ error: "Escribí el nombre del negocio." });
       const admin = String(b.admin || "").replace(/\D/g, "");
       shop.name = name;
+      if (PLANS[b.plan]) shop.plan = b.plan;
       if (admin.length >= 9 && admin.length <= 15) shop.admin = admin;
       await redis([["SET", shopKey(slug), JSON.stringify(shop)]]);
       return res.status(200).json({ shops: await listShops() });
@@ -75,7 +76,7 @@ async function listShops() {
   const out = [];
   list.forEach((slug, i) => {
     const s = parse(rows[i]);
-    if (s) out.push({ slug, name: s.name || slug, admin: s.admin || "", color: s.color || "", hasLogo: !!s.hasLogo, created: s.created || 0 });
+    if (s) out.push({ slug, plan: planOf(s), name: s.name || slug, admin: s.admin || "", color: s.color || "", hasLogo: !!s.hasLogo, created: s.created || 0 });
   });
   return out;
 }
