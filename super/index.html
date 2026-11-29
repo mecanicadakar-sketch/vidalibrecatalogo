@@ -28,7 +28,7 @@ h1 { font-size: 1.3rem; } h2 { font-size: 1.05rem; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-block: 6px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .f { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: .85rem; }
-input[type=text], input[type=password], input[type=tel] { font: 400 1rem var(--font-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
+input[type=text], input[type=password], input[type=tel], select { font: 400 1rem var(--font-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 12px; padding: 12px 18px; font: 600 .95rem var(--font-body); cursor: pointer; min-height: 46px; text-decoration: none; }
 .btn.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
@@ -81,6 +81,7 @@ function render() {
   h += '<section class="card"><h2>Nuevo comercio</h2><label class="f" for="nn">Nombre del negocio<input type="text" id="nn" maxlength="60" placeholder="Ej: Vida Libre"></label>' +
     '<label class="f" for="ns">Identificador (va en el enlace)<input type="text" id="ns" autocapitalize="none" maxlength="31" placeholder="vidalibre"></label>' +
     '<label class="f" for="nw">WhatsApp del negocio (opcional)<input type="tel" id="nw" placeholder="595981123456"></label>' +
+    '<label class="f" for="npl">Plan<select id="npl">' + planOpts("gratis") + "</select></label>" +
     '<label class="f" for="np">Clave inicial<input type="text" id="np" value="' + genPass() + '"></label>' +
     '<button class="btn" type="button" data-act="create">Crear comercio</button></section>';
   h += '<section class="card"><h2>Comercios (' + shops.length + ")</h2>";
@@ -89,9 +90,9 @@ function render() {
     var url = location.origin + "/c/" + s.slug;
     h += '<div class="shop"><div class="head"><b>' + esc(s.name) + '</b><span class="note">' + esc(s.slug) + '</span></div>' +
       '<p class="note">Catálogo: <a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(url) + "</a></p>" +
-      '<p class="note">WhatsApp: ' + (s.admin ? "+" + esc(s.admin) : "sin cargar") + "</p>";
+      '<p class="note">WhatsApp: ' + (s.admin ? "+" + esc(s.admin) : "sin cargar") + " · " + esc((PLAN_NAMES[s.plan] || s.plan)) + "</p>";
     if (editing === s.slug) {
-      h += '<label class="f" for="en">Nombre<input type="text" id="en" maxlength="60" value="' + esc(s.name) + '"></label><label class="f" for="ew">WhatsApp<input type="tel" id="ew" value="' + esc(s.admin) + '"></label>' +
+      h += '<label class="f" for="en">Nombre<input type="text" id="en" maxlength="60" value="' + esc(s.name) + '"></label><label class="f" for="ew">WhatsApp<input type="tel" id="ew" value="' + esc(s.admin) + '"></label><label class="f" for="epl">Plan<select id="epl">' + planOpts(s.plan) + "</select></label>" +
         '<div class="row"><button class="btn small" type="button" data-act="saveedit" data-slug="' + esc(s.slug) + '">Guardar</button><button class="btn ghost small" type="button" data-act="canceledit">Cancelar</button></div>';
     } else if (resetFor === s.slug) {
       h += '<label class="f" for="rp">Clave nueva<input type="text" id="rp" value="' + genPass() + '"></label><div class="row"><button class="btn small" type="button" data-act="doreset" data-slug="' + esc(s.slug) + '">Cambiar clave</button><button class="btn ghost small" type="button" data-act="cancelreset">Cancelar</button></div>';
@@ -105,6 +106,8 @@ function render() {
   h += "</section>";
   app.innerHTML = h;
 }
+var PLAN_NAMES = { gratis: "Plan A · Gratuito (10 artículos)", emprendedor: "Plan B · Emprendedor (100 artículos)", empresario: "Plan C · Empresario (ilimitado)" };
+function planOpts(sel) { return Object.keys(PLAN_NAMES).map(function (k) { return '<option value="' + k + '"' + (k === sel ? " selected" : "") + ">" + PLAN_NAMES[k] + "</option>"; }).join(""); }
 function say(t, k) { msg = t; kind = k || ""; }
 app.addEventListener("input", function (e) {
   if (e.target.id === "nn") { var s = document.getElementById("ns"); if (!s.dataset.touched) s.value = slugify(e.target.value); }
@@ -125,11 +128,11 @@ app.addEventListener("click", async function (e) {
     busy = true;
     if (act === "create") {
       var name = document.getElementById("nn").value, sl = document.getElementById("ns").value, p = document.getElementById("np").value, w = document.getElementById("nw").value;
-      var d = await call({ action: "create", name: name, slug: sl, newPassword: p, admin: digits(w) });
+      var d = await call({ action: "create", name: name, slug: sl, newPassword: p, admin: digits(w), plan: document.getElementById("npl").value });
       shops = d.shops; cred = "Negocio: " + name.trim() + "\nCatálogo para clientes: " + location.origin + "/c/" + sl.trim().toLowerCase() + "\nPanel del gerente: " + location.origin + "/admin\nIdentificador: " + sl.trim().toLowerCase() + "\nClave: " + p;
       say("Comercio creado.", "ok");
     } else if (act === "saveedit") {
-      var d2 = await call({ action: "update", slug: slug, name: document.getElementById("en").value, admin: digits(document.getElementById("ew").value) }); shops = d2.shops; editing = ""; say("Cambios guardados.", "ok");
+      var d2 = await call({ action: "update", slug: slug, name: document.getElementById("en").value, admin: digits(document.getElementById("ew").value), plan: document.getElementById("epl").value }); shops = d2.shops; editing = ""; say("Cambios guardados.", "ok");
     } else if (act === "doreset") {
       var np = document.getElementById("rp").value, d3 = await call({ action: "reset", slug: slug, newPassword: np }); shops = d3.shops; resetFor = "";
       cred = "Negocio: " + slug + "\nPanel del gerente: " + location.origin + "/admin\nIdentificador: " + slug + "\nClave nueva: " + np; say("Clave cambiada.", "ok");
