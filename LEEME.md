@@ -6,6 +6,7 @@ Cada comercio tiene su propio catálogo, con su nombre, logo, color, textos y cl
 |---|---|---|
 | `/super` | Vos, el dueño | Crear comercios, cambiar claves, editar o eliminar |
 | `/admin` | El gerente de cada comercio | Cargar productos, fotos, precios, logo, color y textos |
+| `/cliente` | Los clientes | Ver el estado de sus pedidos con su código y su clave de cliente |
 | `/c/identificador` | Los clientes | Ver el catálogo, elegir productos y enviar el pedido por WhatsApp |
 
 ## Puesta en marcha (una sola vez)
@@ -30,6 +31,17 @@ Cada comercio tiene su propio catálogo, con su nombre, logo, color, textos y cl
 - Si por algún problema de internet no se puede registrar el pedido, el cliente puede enviarlo igual por WhatsApp, pero sin código.
 - En el panel del gerente, las pestañas **Pedidos** y **Clientes** muestran todo ordenado por código. Se puede buscar por código, nombre o RUC, ver el detalle de cada pedido, cambiar su estado (nuevo, preparando, entregado, cancelado), escribirle al cliente por WhatsApp y descargar la lista para Excel (CSV).
 - Si se elimina un comercio desde `/super`, se borran también sus pedidos y clientes.
+
+## Ubicación para el delivery
+- En el formulario del pedido hay un campo **Ubicación para el delivery (Google Maps)**. El cliente puede pegar un enlace de Google Maps o tocar **Usar mi ubicación actual** (el celular le pide permiso).
+- La ubicación viaja en el mensaje de WhatsApp y queda guardada en el pedido y en el cliente. En el panel aparece como **Abrir en Google Maps**, y también sale en los archivos CSV.
+- El campo es opcional y se muestra aunque el comercio no pida datos de factura.
+
+## Portal del cliente (`/cliente`)
+- En la portada hay un botón **Soy cliente: ver mis pedidos**. El cliente escribe el identificador del comercio, su código de cliente (`C-0001`) y su **clave de cliente** (6 números).
+- La clave se genera sola con el primer pedido y se muestra en pantalla junto a los códigos. En ese mismo celular queda guardada. Desde el catálogo también hay un enlace **Ver mis pedidos** que ya trae el comercio cargado: `/cliente?c=identificador`.
+- El cliente ve sus pedidos con productos, total y estado (Recibido, En preparación, Entregado, Cancelado), y puede escribirle al comercio por WhatsApp.
+- Si un cliente pierde su clave, o es un cliente anterior a esta versión (no tiene clave), el gerente entra a **Clientes** y toca **Generar clave nueva**. La clave aparece una sola vez para que se la envíe.
 
 ## Qué puede editar cada gerente
 - Nombre del negocio, logo, color principal y WhatsApp que recibe los pedidos.

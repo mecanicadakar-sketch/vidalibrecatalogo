@@ -194,6 +194,9 @@ input[aria-invalid="true"] { border-color: var(--danger); }
       <label class="f" for="dir">Dirección o ciudad<input type="text" id="dir" autocomplete="street-address" placeholder="Ej: Barrio Centro, Encarnación"></label>
       <label class="f" for="mail">Correo (opcional)<input type="text" id="mail" inputmode="email" autocomplete="email" placeholder="correo@ejemplo.com"></label>
     </div>
+    <label class="f" for="mapa">Ubicación para el delivery (Google Maps, opcional)<input type="text" id="mapa" inputmode="url" autocomplete="off" placeholder="Pegá el enlace de Google Maps"></label>
+    <button class="btn ghost" type="button" id="geoBtn" data-act="geo">📍 Usar mi ubicación actual</button>
+    <p class="note" id="geoNote" hidden></p>
     <label class="f" for="notas">Notas para el pedido (opcional)<textarea id="notas" rows="2" placeholder="Horario de entrega, forma de pago..."></textarea></label>
     <label class="f" for="preview">Mensaje que se enviará<textarea id="preview" rows="9" readonly></textarea></label>
     <div class="actions">
@@ -206,12 +209,14 @@ input[aria-invalid="true"] { border-color: var(--danger); }
     <div id="doneBox" hidden>
       <h4 class="fh">¡Pedido registrado!</h4>
       <div class="codes"><div><small>Código de pedido</small><b id="oc"></b></div><div><small>Código de cliente</small><b id="cc"></b></div></div>
-      <p class="note">Guardá estos códigos. Tocá el botón para enviar tu pedido por WhatsApp. Es el último paso.</p>
+      <div class="codes" id="pinBox" hidden><div style="grid-column:1/-1"><small>Tu clave de cliente (para ver tus pedidos)</small><b id="pinv"></b></div></div>
+      <p class="note">Guardá estos códigos<span id="pinNote"></span>. Tocá el botón para enviar tu pedido por WhatsApp. Es el último paso.</p>
       <div class="actions">
         <a class="btn" id="waBtn" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
         <button class="btn ghost" type="button" data-act="copy">Copiar mensaje</button>
       </div>
       <p class="toast" id="toast2" role="status"></p>
+      <a class="btn ghost" id="myOrders" href="#">Ver mis pedidos</a>
       <button class="btn ghost" type="button" data-act="again">Hacer otro pedido</button>
     </div>
     <button class="btn ghost" type="button" data-act="close">Seguir eligiendo</button>
@@ -325,6 +330,7 @@ function orderMessage(codes) {
     if (val("dir")) lines.push("Dirección: " + val("dir"));
     if (val("mail")) lines.push("Correo: " + val("mail"));
   } else if (val("cliente")) { lines.push("Cliente: " + val("cliente")); }
+  if (val("mapa")) lines.push("Ubicación (Google Maps): " + val("mapa"));
   if (val("notas")) { lines.push(""); lines.push("Notas: " + val("notas")); }
   return lines.join("\n").replace(/\n+$/, "");
 }
@@ -359,24 +365,43 @@ function deviceId() { var d = lsGet("vl-dev"); if (!d) { d = Math.random().toStr
 function remembered() { try { return JSON.parse(lsGet("vl-c-" + SLUG) || "null"); } catch (e) { return null; } }
 function prefill() {
   var r = remembered(); if (!r) return;
-  [["cliente", "name"], ["ruc", "ruc"], ["tel", "tel"], ["dir", "dir"], ["mail", "mail"]].forEach(function (p) {
+  [["cliente", "name"], ["ruc", "ruc"], ["tel", "tel"], ["dir", "dir"], ["mail", "mail"], ["mapa", "map"]].forEach(function (p) {
     var el = document.getElementById(p[0]); if (el && !el.value && r[p[1]]) el.value = r[p[1]];
   });
   var k = document.getElementById("known");
-  if (r.code) { k.hidden = false; k.textContent = "Tu código de cliente: " + r.code; }
+  if (r.code) { k.hidden = false; k.innerHTML = "Tu código de cliente: " + esc(r.code) + ' · <a href="/cliente?c=' + encodeURIComponent(SLUG) + '">Ver mis pedidos</a>'; }
+}
+function geoHere() {
+  var note = document.getElementById("geoNote"), btn = document.getElementById("geoBtn");
+  note.hidden = false; note.className = "note";
+  if (!navigator.geolocation) { note.textContent = "Tu celular no permite obtener la ubicación. Pegá el enlace de Google Maps."; return; }
+  btn.disabled = true; note.textContent = "Buscando tu ubicación…";
+  navigator.geolocation.getCurrentPosition(function (pos) {
+    var f = function (n) { return n.toFixed(6); };
+    document.getElementById("mapa").value = "https://www.google.com/maps?q=" + f(pos.coords.latitude) + "," + f(pos.coords.longitude);
+    note.textContent = "Listo, se cargó tu ubicación actual."; btn.disabled = false; buildSheet();
+  }, function () {
+    note.textContent = "No pudimos obtener tu ubicación. Revisá el permiso o pegá el enlace de Google Maps."; btn.disabled = false;
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
 }
 function showForm() { document.getElementById("formBox").hidden = false; document.getElementById("doneBox").hidden = true; }
 async function submitOrder() {
   if (!billingOk()) return;
   var btn = document.getElementById("submit"), toast = document.getElementById("toast"), plain = document.getElementById("plain");
   btn.disabled = true; btn.textContent = "Enviando…"; plain.hidden = true;
-  var customer = { name: val("cliente"), ruc: val("ruc"), tel: val("tel"), dir: val("dir"), mail: val("mail") };
+  var customer = { name: val("cliente"), ruc: val("ruc"), tel: val("tel"), dir: val("dir"), mail: val("mail"), map: val("mapa") };
   try {
     var r = await fetch("/api/order", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ c: SLUG, items: Object.keys(sel).map(function (k) { return { id: +k, qty: sel[k] }; }), customer: customer, notes: val("notas"), device: deviceId() }) });
     var d = {}; try { d = await r.json(); } catch (e) {}
     if (!r.ok) throw new Error(d.error || "No se pudo registrar el pedido.");
-    lsSet("vl-c-" + SLUG, JSON.stringify(Object.assign({ code: d.customerCode }, customer)));
+    var prev = remembered() || {};
+    var pinNow = d.customerPin || (prev.code === d.customerCode ? prev.pin : "") || "";
+    lsSet("vl-c-" + SLUG, JSON.stringify(Object.assign({ code: d.customerCode, pin: pinNow }, customer)));
+    document.getElementById("pinBox").hidden = !pinNow;
+    document.getElementById("pinv").textContent = pinNow;
+    document.getElementById("pinNote").textContent = pinNow ? " y tu clave" : "";
+    document.getElementById("myOrders").href = "/cliente?c=" + encodeURIComponent(SLUG);
     finalMsg = orderMessage({ order: d.orderCode, customer: d.customerCode, total: d.total });
     document.getElementById("oc").textContent = d.orderCode;
     document.getElementById("cc").textContent = d.customerCode;
@@ -420,6 +445,7 @@ document.addEventListener("click", function (e) {
   } else if (act === "again") {
     sel = {}; refresh(); showForm();
     document.getElementById("overlay").hidden = true; window.scrollTo({ top: 0 });
+  } else if (act === "geo") { geoHere();
   } else if (act === "copy") {
     var toast = document.getElementById("toast2"), tmp = document.createElement("textarea");
     var fb = function () { tmp.value = finalMsg; tmp.style.position = "fixed"; tmp.style.opacity = "0"; document.body.appendChild(tmp); tmp.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (er) {} tmp.remove(); toast.textContent = ok ? "Mensaje copiado." : "No se pudo copiar. Usá el botón de WhatsApp."; };
