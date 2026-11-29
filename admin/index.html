@@ -123,6 +123,7 @@ async function enter(shopSlug, password) {
     takeCatalog(await api("/api/catalog?c=" + encodeURIComponent(slug), { cache: "no-store" }));
     sendMsg = "¡Hola! Te comparto el catálogo de " + cfg.name + ". Elegí tus productos, completá tus datos y enviame el pedido.";
     loading = false; dirty = false; msg = ""; msgKind = ""; render();
+    if (!ord.loaded) loadOrders();
   } catch (e) {
     loading = false; pw = ""; cfg = null; try { sessionStorage.removeItem(PW_KEY); } catch (e2) {}
     loginErr = e.message; render();
@@ -234,6 +235,7 @@ function catHtml() {
     (cfg.products.length >= cfg.max ? '<p class="status warn" role="status">' + esc(cfg.planName) + ": llegaste al límite de " + cfg.max + ' artículos. Para cargar más, pedí un plan mayor.</p>' : '<p class="note">' + esc(cfg.planName) + ": " + cfg.products.length + " de " + (cfg.max >= 1000 ? "ilimitados" : cfg.max) + " artículos.</p>") +
     '<button class="btn" type="button" data-act="add"' + (cfg.products.length >= cfg.max ? " disabled" : "") + ">+ Agregar producto</button>" +
     '<section class="card"><h2>Enviar catálogo por WhatsApp</h2><p class="note">Enlace de tu catálogo: <b>' + esc(catalogUrl()) + '</b></p>' +
+    pickerHtml() +
     '<label class="f" for="rcpt">WhatsApp del destinatario<input type="tel" id="rcpt" data-cfg="rcpt" value="' + esc(rcpt) + '" placeholder="595981123456"></label>' +
     '<label class="f" for="smsg">Mensaje<textarea id="smsg" rows="3" data-cfg="sendMsg">' + esc(sendMsg) + "</textarea></label>" +
     '<a class="btn" id="sendcat" data-act="sendcat" href="#" target="_blank" rel="noopener">Enviar catálogo</a>' +
@@ -368,6 +370,13 @@ async function addPhotos(p, files) {
   dirty = true; msg = bad ? "No se pudo leer una de las fotos." : ""; msgKind = bad ? "bad" : "";
   render();
 }
+function pickerHtml() {
+  if (ord.loading && !ord.loaded) return '<p class="note">Cargando tus clientes registrados…</p>';
+  var list = ord.customers.filter(function (c) { return digits(c.tel).length >= 9; }).sort(function (a, b) { return String(a.name || "").localeCompare(String(b.name || ""), "es"); });
+  if (!list.length) return '<p class="note">Cuando tus clientes hagan su primer pedido con su teléfono, vas a poder elegirlos acá sin escribir el número.</p>';
+  return '<label class="f" for="cpick">Cliente registrado<select id="cpick" data-cfg="cpick"><option value="">Elegir de mis clientes (' + list.length + ")…</option>" +
+    list.map(function (c) { return '<option value="' + esc(c.code) + '">' + esc((c.name || "Sin nombre") + " · " + c.tel) + "</option>"; }).join("") + "</select></label>";
+}
 function sendLink() {
   var n = digits(rcpt);
   if (n.charAt(0) === "0") n = "595" + n.slice(1);
@@ -389,6 +398,12 @@ app.addEventListener("input", function (e) {
   } else if (c === "billing") { cfg.billing = t.checked; markDirty(); }
   else if (c === "name" || c === "color" || c === "subtitle" || c === "welcome" || c === "currency" || c === "orderTitle" || c === "newPassword") {
     cfg[c] = t.value; markDirty();
+  } else if (c === "cpick") {
+    var cu = ord.customers.filter(function (x) { return x.code === t.value; })[0];
+    if (cu) {
+      rcpt = digits(cu.tel); var ri = document.getElementById("rcpt"); if (ri) ri.value = rcpt; updateSend();
+      var ss = document.getElementById("sstatus"); if (ss) { ss.textContent = "Se cargó el número de " + (cu.name || cu.code) + "."; ss.className = "status ok"; }
+    }
   } else if (c === "rcpt") { rcpt = t.value; updateSend(); }
   else if (c === "sendMsg") { sendMsg = t.value; updateSend(); }
 });
