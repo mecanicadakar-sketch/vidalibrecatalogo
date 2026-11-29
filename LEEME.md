@@ -68,7 +68,7 @@ Cada comercio tiene su propio catálogo, con su nombre, logo, color, textos y cl
 - Productos: título, descripción, precio, precio anterior, oferta, hasta 5 fotos (según el plan) y orden.
 - Su propia clave.
 - Ver y gestionar pedidos y clientes (pestañas Pedidos y Clientes).
-- Enviar el catálogo por WhatsApp a un cliente.
+- Enviar el catálogo por WhatsApp a un cliente: elige de la lista **Cliente registrado** (los que dejaron su teléfono al pedir) y el número se carga solo, o escribe otro número a mano.
 
 ## Si algo falla
 - **"Falta conectar la base de datos":** en **Settings → Environment Variables** tiene que aparecer `DATABASE_URL` (o `POSTGRES_URL`) con los entornos Production y Preview marcados. Después hacé el paso 5.
