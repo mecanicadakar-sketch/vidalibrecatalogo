@@ -32,13 +32,13 @@ a.home{color:var(--accent);font-weight:600;font-size:.9rem}
 <div class="brand" id="brand"><div><h1 id="bn">Mis pedidos</h1><small id="bs">Consultá el estado de tus pedidos</small></div></div>
 
 <form class="card" id="login" autocomplete="off">
-  <h2>Ingresá con tu clave de cliente</h2>
+  <h2>Ingresá con tus datos de acceso</h2>
   <label id="shopRow">Comercio (el nombre que aparece en el enlace del catálogo)<input id="shop" placeholder="ejemplo: vida-libre" autocapitalize="none" spellcheck="false"></label>
-  <label>Código de cliente o RUC / C.I.<input id="code" name="cliente-codigo" placeholder="CLX-24523 o tu RUC" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
-  <label>Clave de cliente<input id="pin" name="cliente-clave" type="password" placeholder="La que elegiste al pedir" autocomplete="off"></label>
+  <label>Usuario (tu código de cliente)<input id="code" name="cliente-codigo" placeholder="CLX-24523" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+  <label>Clave de acceso<input id="pin" name="cliente-clave" type="password" placeholder="Tu clave" autocomplete="off"></label>
   <p class="bad" id="err" role="alert" hidden></p>
   <button class="btn" type="submit" id="go">Ver mis pedidos</button>
-  <p class="note">Tu código y tu clave se crean cuando enviás tu primer pedido (ahí elegís tu clave). Si los perdiste, pedísela al comercio.</p>
+  <p class="note">Tu usuario y tu clave te los entrega el comercio. Si los perdiste o no los tenés, pedíselos por WhatsApp.</p>
 </form>
 
 <section id="view" hidden>
@@ -107,8 +107,8 @@ $("login").addEventListener("submit", function (e) {
   e.preventDefault();
   var slug = slugFrom($("shop").value), code = $("code").value.trim(), pin = $("pin").value.trim();
   if (!slug) { $("err").textContent = "Escribí el comercio."; $("err").hidden = false; return; }
-  if (!code) { $("err").textContent = "Escribí tu código de cliente o tu RUC / C.I."; $("err").hidden = false; return; }
-  if (!pin) { $("err").textContent = "Escribí tu clave de cliente."; $("err").hidden = false; return; }
+  if (!code) { $("err").textContent = "Escribí tu usuario (código de cliente)."; $("err").hidden = false; return; }
+  if (!pin) { $("err").textContent = "Escribí tu clave de acceso."; $("err").hidden = false; return; }
   enter(slug, code, pin);
 });
 $("out").addEventListener("click", function () { location.reload(); });
