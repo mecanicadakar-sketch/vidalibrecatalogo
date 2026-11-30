@@ -98,7 +98,7 @@ function render() {
     } else if (resetFor === s.slug) {
       h += '<label class="f" for="rp">Clave nueva<input type="text" id="rp" value="' + genPass() + '"></label><div class="row"><button class="btn small" type="button" data-act="doreset" data-slug="' + esc(s.slug) + '">Cambiar clave</button><button class="btn ghost small" type="button" data-act="cancelreset">Cancelar</button></div>';
     } else {
-      h += '<div class="row"><button class="btn ghost small" type="button" data-act="edit" data-slug="' + esc(s.slug) + '">Editar</button><button class="btn ghost small" type="button" data-act="reset" data-slug="' + esc(s.slug) + '">Cambiar clave</button>' +
+      h += '<div class="row"><button class="btn ghost small" type="button" data-act="edit" data-slug="' + esc(s.slug) + '">Editar</button><button class="btn ghost small" type="button" data-act="reset" data-slug="' + esc(s.slug) + '">Cambiar clave</button>' + (s.hasPw ? '<button class="btn ghost small" type="button" data-act="showpw" data-slug="' + esc(s.slug) + '">Ver clave</button>' : "") +
         '<button class="btn ghost danger small" type="button" data-act="del" data-slug="' + esc(s.slug) + '">' + (delFor === s.slug ? "Sí, eliminar todo" : "Eliminar") + "</button></div>";
       if (delFor === s.slug) h += '<p class="note">Se borran el catálogo, las fotos y el acceso de este comercio. No se puede deshacer.</p>';
     }
@@ -126,6 +126,15 @@ app.addEventListener("click", async function (e) {
     if (act === "canceledit") { editing = ""; return render(); }
     if (act === "reset") { resetFor = slug; editing = ""; delFor = ""; return render(); }
     if (act === "cancelreset") { resetFor = ""; return render(); }
+    if (act === "showpw") {
+      busy = true;
+      try {
+        var dp = await call({ action: "showpw", slug: slug }), sh = shops.filter(function (x) { return x.slug === slug; })[0] || {};
+        cred = "Negocio: " + (sh.name || slug) + "\nN.º de comercio: " + (sh.num || "") + "\nCatálogo para clientes: " + location.origin + "/c/" + slug + "\nPanel del gerente: " + location.origin + "/admin\nIdentificador: " + slug + "\nClave: " + dp.pw;
+        say("Datos del comercio con su clave.", "ok");
+      } catch (er) { say(er.message, "bad"); }
+      busy = false; return render();
+    }
     busy = true;
     if (act === "create") {
       var name = document.getElementById("nn").value, sl = document.getElementById("ns").value, p = document.getElementById("np").value, w = document.getElementById("nw").value;
