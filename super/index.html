@@ -88,7 +88,8 @@ function render() {
   if (!shops.length) h += '<p class="note">Todavía no creaste ningún comercio.</p>';
   shops.forEach(function (s) {
     var url = location.origin + "/c/" + s.slug;
-    h += '<div class="shop"><div class="head"><b>' + esc(s.name) + '</b><span class="note">' + esc(s.slug) + '</span></div>' +
+    h += '<div class="shop"><div class="head"><b>' + esc(s.name) + '</b><span class="note">' + esc(s.num) + '</span></div>' +
+      '<p class="note">Identificador: <b>' + esc(s.slug) + "</b></p>" +
       '<p class="note">Catálogo: <a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(url) + "</a></p>" +
       '<p class="note">WhatsApp: ' + (s.admin ? "+" + esc(s.admin) : "sin cargar") + " · " + esc((PLAN_NAMES[s.plan] || s.plan)) + "</p>";
     if (editing === s.slug) {
@@ -129,7 +130,8 @@ app.addEventListener("click", async function (e) {
     if (act === "create") {
       var name = document.getElementById("nn").value, sl = document.getElementById("ns").value, p = document.getElementById("np").value, w = document.getElementById("nw").value;
       var d = await call({ action: "create", name: name, slug: sl, newPassword: p, admin: digits(w), plan: document.getElementById("npl").value });
-      shops = d.shops; cred = "Negocio: " + name.trim() + "\nCatálogo para clientes: " + location.origin + "/c/" + sl.trim().toLowerCase() + "\nPanel del gerente: " + location.origin + "/admin\nIdentificador: " + sl.trim().toLowerCase() + "\nClave: " + p;
+      shops = d.shops; var made = (d.shops.filter(function (x) { return x.slug === sl.trim().toLowerCase(); })[0] || {});
+      cred = "Negocio: " + name.trim() + "\nN.º de comercio: " + (made.num || "") + "\nCatálogo para clientes: " + location.origin + "/c/" + sl.trim().toLowerCase() + "\nPanel del gerente: " + location.origin + "/admin\nIdentificador: " + sl.trim().toLowerCase() + "\nClave: " + p;
       say("Comercio creado.", "ok");
     } else if (act === "saveedit") {
       var d2 = await call({ action: "update", slug: slug, name: document.getElementById("en").value, admin: digits(document.getElementById("ew").value), plan: document.getElementById("epl").value }); shops = d2.shops; editing = ""; say("Cambios guardados.", "ok");
