@@ -26,6 +26,7 @@ Cada comercio tiene su propio catálogo, con su nombre, logo, color, textos y cl
 1. En `/super`, escribí el nombre del negocio. El identificador se completa solo (podés cambiarlo).
 2. Dejá la clave que sugiere la app o escribí otra, y tocá **Crear comercio**.
 3. Aparecen los datos para entregar al gerente: enlace del catálogo, enlace del panel, identificador y clave. Tocá **Copiar datos** y mandáselos. Después, en la lista de comercios, el botón **Ver clave** vuelve a mostrar esos datos con la clave inicial. Si el gerente cambia su propia clave, deja de verse (usá **Cambiar clave** para generar otra). Si cambiás `MASTER_PASSWORD`, tampoco se podrán ver las claves guardadas hasta ese momento.
+   Debajo hay un botón **Enviar datos de la empresa por WhatsApp**: abre WhatsApp con el mensaje armado (número de comercio, enlaces, identificador y clave) y el número del gerente ya cargado (el que pusiste al crear el comercio; podés cambiarlo ahí mismo). En la lista de comercios, cada uno tiene su botón **Enviar datos de la empresa**.
 4. El gerente entra a `/admin` con su identificador y clave. Lo primero que tiene que cargar es el **WhatsApp que recibe los pedidos** (si no se lo cargó al crear el comercio), y después personaliza todo y toca **Guardar y publicar**.
 
 ## Códigos de pedido y de cliente
