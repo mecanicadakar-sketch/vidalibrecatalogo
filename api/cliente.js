@@ -14,12 +14,20 @@ module.exports = async (req, res) => {
     let code = "", cust = null;
     if (shop) {
       // Puede venir el código (C-0001) o el RUC / C.I. con el que hizo el pedido.
-      const asCode = /^c-?\d+$/i.test(idRaw) ? pad("C", parseInt(idRaw.replace(/\D/g, ""), 10)) : "";
+      const m = idRaw.match(/^(clx|c)-?(\d+)$/i);
       const nr = idRaw.replace(/[^0-9a-z]/gi, "").toLowerCase();
-      if (!asCode && nr) { const [f] = await redis([["GET", custIdx(slug, "r" + nr)]]); if (f) code = f; }
-      if (!code && !asCode && /^\d+$/.test(nr) && parseInt(nr, 10) > 0 && nr.length <= 6) code = pad("C", parseInt(nr, 10));
-      if (asCode) code = asCode;
-      if (code) { const [raw] = await redis([["GET", custKey(slug, code)]]); cust = parse(raw); }
+      const tries = [];
+      if (m) tries.push(m[1].toLowerCase() === "clx" ? "CLX-" + m[2] : pad("C", parseInt(m[2], 10)));
+      else {
+        // Si no es un código, puede ser el RUC / C.I. con el que hizo el pedido.
+        if (nr) { const [f] = await redis([["GET", custIdx(slug, "r" + nr)]]); if (f) tries.push(f); }
+        if (/^\d+$/.test(nr) && parseInt(nr, 10) > 0 && nr.length <= 6) { if (nr.length === 5) tries.push("CLX-" + nr); tries.push(pad("C", parseInt(nr, 10))); }
+      }
+      for (const t of tries) {
+        const [raw] = await redis([["GET", custKey(slug, t)]]);
+        const c = parse(raw);
+        if (c) { code = t; cust = c; break; }
+      }
     }
     if (!shop || !cust) { checkPw(b.pin, "00:00"); return fail(); }
     if (!cust.pw) return fail("Todavía no tenés clave de cliente. Hacé un pedido nuevo y la recibís, o pedísela al comercio.");

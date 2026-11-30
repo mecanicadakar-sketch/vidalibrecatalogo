@@ -45,7 +45,7 @@ module.exports = async (req, res) => {
 
     if (b.action === "resetpin") {
       const code = String(b.code || "");
-      if (!/^C-\d+$/.test(code)) return res.status(400).json({ error: "Datos inválidos." });
+      if (!/^(C|CLX)-\d+$/.test(code)) return res.status(400).json({ error: "Datos inválidos." });
       if (!PLANS[planOf(shop)].portal) return res.status(403).json({ error: "Tu plan no incluye el portal de clientes." });
       const [raw] = await redis([["GET", custKey(slug, code)]]);
       const c = parse(raw);

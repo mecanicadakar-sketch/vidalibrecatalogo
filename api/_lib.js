@@ -122,7 +122,7 @@ function checkPw(pw, stored) {
 const RESERVED = new Set(["admin", "super", "api", "c", "www", "static", "assets"]);
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,30}$/;
 const slugOf = (s) => { s = String(s || "").toLowerCase().trim(); return SLUG_RE.test(s) ? s : ""; };
-const newSlugOk = (s) => SLUG_RE.test(s) && !RESERVED.has(s);
+const newSlugOk = (s) => SLUG_RE.test(s) && !RESERVED.has(s) && !/^(cmx|clx)-\d+$/.test(s);
 
 // Planes de la app. Los negocios sin plan guardado (anteriores) quedan con el plan Empresario.
 const PLANS = {
@@ -146,14 +146,24 @@ const custsSet = (slug) => "vl:" + slug + ":custs";
 const pad = (prefix, n) => prefix + "-" + String(n).padStart(4, "0");
 const codeNum = (c) => parseInt(String(c).split("-")[1], 10) || 0;
 
-// Código de cliente al azar (C-482715). Se revisa que no exista ya en ese comercio.
+// Código de cliente al azar (CLX-24523); los anteriores (C-0001, C-482715) siguen valiendo. Se revisa que no exista ya en ese comercio.
 async function newCustCode(slug) {
   for (let i = 0; i < 20; i++) {
-    const code = "C-" + crypto.randomInt(100000, 1000000);
+    const code = "CLX-" + crypto.randomInt(10000, 100000);
     const [taken] = await redis([["GET", custKey(slug, code)]]);
     if (!taken) return code;
   }
   throw new Error("No se pudo generar un código de cliente libre.");
+}
+// Número de comercio al azar (CMX-48213), único en toda la app. Se asigna una sola vez.
+const numKey = (n) => "vl:num:" + n;
+async function newShopNum() {
+  for (let i = 0; i < 30; i++) {
+    const n = "CMX-" + crypto.randomInt(10000, 100000);
+    const [taken] = await redis([["GET", numKey(n)]]);
+    if (!taken) return n;
+  }
+  throw new Error("No se pudo generar un número de comercio libre.");
 }
 async function getShop(slug) {
   if (!slug) return null;
@@ -184,6 +194,7 @@ async function readCatalog(slug, shop) {
   });
   return {
     slug,
+    num: shop.num || "",
     name: shop.name || slug,
     color: shop.color || "#0f7a52",
     admin: shop.admin || "",
@@ -206,6 +217,6 @@ function sendError(res, e) {
 }
 
 module.exports = {
-  redis, parse, masterOk, hashPw, checkPw, slugOf, newSlugOk, getShop, verifyShop, readCatalog, sendError, newCustCode, PLANS, planOf,
+  redis, parse, masterOk, hashPw, checkPw, slugOf, newSlugOk, getShop, verifyShop, readCatalog, sendError, newCustCode, newShopNum, numKey, PLANS, planOf,
   KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad, codeNum,
 };
