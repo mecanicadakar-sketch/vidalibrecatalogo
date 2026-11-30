@@ -1,5 +1,5 @@
 // POST /api/super {password, action, ...}: panel del dueño de la app (alta y baja de negocios).
-const { redis, parse, masterOk, encText, decText, newShopNum, numKey, PLANS, planOf, hashPw, newSlugOk, slugOf, sendError, KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet } = require("./_lib");
+const { redis, parse, masterOk, encText, decText, checkPw, newShopNum, numKey, PLANS, planOf, hashPw, newSlugOk, slugOf, sendError, KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet } = require("./_lib");
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "Método no permitido." });
@@ -21,6 +21,7 @@ module.exports = async (req, res) => {
       if (!newSlugOk(slug)) return res.status(400).json({ error: "El identificador debe tener de 2 a 31 letras minúsculas, números o guiones, y no ser una palabra reservada." });
       if (name.length < 2) return res.status(400).json({ error: "Escribí el nombre del negocio." });
       if (pass.length < 6) return res.status(400).json({ error: "La clave debe tener al menos 6 caracteres." });
+      if (await passTaken(pass, "")) return res.status(409).json({ error: "Esa clave ya la usa otro comercio. Generá una distinta." });
       const [exists] = await redis([["GET", shopKey(slug)]]);
       if (exists) return res.status(409).json({ error: "Ya existe un negocio con ese identificador." });
       const admin = String(b.admin || "").replace(/\D/g, "");
@@ -53,6 +54,7 @@ module.exports = async (req, res) => {
     if (action === "reset") {
       const pass = String(b.newPassword || "");
       if (pass.length < 6) return res.status(400).json({ error: "La clave debe tener al menos 6 caracteres." });
+      if (await passTaken(pass, slug)) return res.status(409).json({ error: "Esa clave ya la usa otro comercio. Generá una distinta." });
       shop.pw = hashPw(pass); shop.pwEnc = encText(pass);
       await redis([["SET", shopKey(slug), JSON.stringify(shop)]]);
       return res.status(200).json({ shops: await listShops() });
@@ -74,6 +76,15 @@ module.exports = async (req, res) => {
   }
 };
 
+// Cada comercio debe tener una clave distinta a la de los demás.
+async function passTaken(pass, exceptSlug) {
+  const [slugs] = await redis([["SMEMBERS", KEY_SHOPS]]);
+  const list = (slugs || []).filter((x) => x !== exceptSlug);
+  if (!list.length) return false;
+  const rows = (await redis([["MGET", ...list.map(shopKey)]]))[0] || [];
+  return rows.map(parse).some((s) => s && (s.pwEnc ? decText(s.pwEnc) === pass : checkPw(pass, s.pw)) );
+}
+
 async function listShops() {
   const [slugs] = await redis([["SMEMBERS", KEY_SHOPS]]);
   const list = (slugs || []).slice().sort();
@@ -88,7 +99,7 @@ async function listShops() {
       s.num = await newShopNum();
       await redis([["SET", shopKey(slug), JSON.stringify(s)], ["SET", numKey(s.num), slug]]);
     }
-    if (s) out.push({ slug, hasPw: !!s.pwEnc, num: s.num || "", plan: planOf(s), name: s.name || slug, admin: s.admin || "", color: s.color || "", hasLogo: !!s.hasLogo, created: s.created || 0 });
+    if (s) out.push({ slug, pw: decText(s.pwEnc), hasPw: !!s.pwEnc, num: s.num || "", plan: planOf(s), name: s.name || slug, admin: s.admin || "", color: s.color || "", hasLogo: !!s.hasLogo, created: s.created || 0 });
   }
   return out;
 }
