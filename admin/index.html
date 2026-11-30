@@ -107,7 +107,7 @@ async function api(path, opts) {
 function takeCatalog(d) {
   cfg = {
     name: d.name || "", color: d.color || "#0f7a52", admin: digits(d.admin), logo: d.logo || "", logoData: "", removeLogo: false,
-    subtitle: d.subtitle || "Catálogo", welcome: d.welcome || "", currency: d.currency || "Gs.", orderTitle: d.orderTitle || "Nuevo pedido", billing: d.billing !== false, newPassword: "", planName: d.planName || "", max: d.maxProducts || 1000, maxImgs: d.maxImgs || 3, portal: d.portal !== false,
+    subtitle: d.subtitle || "Catálogo", welcome: d.welcome || "", currency: d.currency || "Gs.", orderTitle: d.orderTitle || "Nuevo pedido", billing: d.billing !== false, newPassword: "", planName: d.planName || "", num: d.num || "", max: d.maxProducts || 1000, maxImgs: d.maxImgs || 3, portal: d.portal !== false,
     products: (d.products || []).map(function (p) {
       return { id: p.id, name: p.name || "", desc: p.desc || "", price: p.price || 0, old: p.old || 0, offer: p.offer || "", imgs: (p.imgs || []).filter(okImg).slice(0, d.maxImgs || 3) };
     })
@@ -212,7 +212,7 @@ function ordersHtml(which) {
   return h + "</section>" + (ord.loading ? "" : '<div id="res" style="display:flex;flex-direction:column;gap:14px">' + (which === "ord" ? ordList() : custList()) + "</div>");
 }
 function appHtml() {
-  return '<div class="top">' + brandHtml("Administrador") + '<button class="btn ghost small" type="button" data-act="logout">Salir</button></div>' +
+  return '<div class="top">' + brandHtml("Administrador" + (cfg && cfg.num ? " · " + esc(cfg.num) : "")) + '<button class="btn ghost small" type="button" data-act="logout">Salir</button></div>' +
     '<div class="tabs"><button type="button" data-act="tab-cat" class="' + (tab === "cat" ? "cur" : "") + '">Catálogo</button><button type="button" data-act="tab-ord" class="' + (tab === "ord" ? "cur" : "") + '">Pedidos</button><button type="button" data-act="tab-cust" class="' + (tab === "cust" ? "cur" : "") + '">Clientes</button></div>' +
     (tab === "cat" ? catHtml() : ordersHtml(tab));
 }
