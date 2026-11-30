@@ -25,12 +25,12 @@ Cada comercio tiene su propio catálogo, con su nombre, logo, color, textos y cl
 ## Cómo se da de alta un comercio
 1. En `/super`, escribí el nombre del negocio. El identificador se completa solo (podés cambiarlo).
 2. Dejá la clave que sugiere la app o escribí otra, y tocá **Crear comercio**.
-3. Aparecen los datos para entregar al gerente: enlace del catálogo, enlace del panel, identificador y clave. Tocá **Copiar datos** y mandáselos. La clave se muestra una sola vez.
+3. Aparecen los datos para entregar al gerente: enlace del catálogo, enlace del panel, identificador y clave. Tocá **Copiar datos** y mandáselos. Después, en la lista de comercios, el botón **Ver clave** vuelve a mostrar esos datos con la clave inicial. Si el gerente cambia su propia clave, deja de verse (usá **Cambiar clave** para generar otra). Si cambiás `MASTER_PASSWORD`, tampoco se podrán ver las claves guardadas hasta ese momento.
 4. El gerente entra a `/admin` con su identificador y clave. Lo primero que tiene que cargar es el **WhatsApp que recibe los pedidos** (si no se lo cargó al crear el comercio), y después personaliza todo y toca **Guardar y publicar**.
 
 ## Códigos de pedido y de cliente
 - Cuando un cliente toca **Enviar pedido**, la app guarda el pedido y le asigna un **código de pedido** (`P-0001`, `P-0002`, …) y un **código de cliente** (`CLX-24523`, `CLX-80317`, …). Los pedidos se numeran en orden, por comercio. Los códigos de cliente son al azar, con formato `CLX-24523`, y no se repiten dentro del comercio. Cada cliente recibe su código **una sola vez** y lo conserva en todos sus pedidos. Los clientes que ya tenían código (C-0001, C-482715, etc.) lo conservan y siguen entrando igual.
-- El cliente ve los dos códigos en pantalla y recién después toca **Enviar por WhatsApp**. El mensaje llega con los códigos incluidos.
+- El cliente ve los dos códigos en pantalla (no se le crea clave de acceso; eso lo hace el gerente) y recién después toca **Enviar por WhatsApp**. El mensaje llega con los códigos incluidos.
 - Si el mismo cliente vuelve a pedir, conserva su código. Se lo reconoce por su RUC o C.I. (o por su teléfono si no pone RUC), aunque pida desde otro celular. En su propio celular, la app le recuerda los datos y su código.
 - Si por algún problema de internet no se puede registrar el pedido, el cliente puede enviarlo igual por WhatsApp, pero sin código.
 - En el panel del gerente, las pestañas **Pedidos** y **Clientes** muestran todo ordenado por código. Se puede buscar por código, nombre o RUC, ver el detalle de cada pedido, cambiar su estado (nuevo, preparando, entregado, cancelado), escribirle al cliente por WhatsApp y descargar la lista para Excel (CSV).
@@ -58,12 +58,16 @@ Cada comercio tiene su propio catálogo, con su nombre, logo, color, textos y cl
 - El campo es opcional y se muestra aunque el comercio no pida datos de factura.
 
 ## Portal del cliente (`/cliente`)
-- En la portada hay un botón **Soy cliente: ver mis pedidos**. El cliente escribe su código de cliente (`CLX-24523`) **o su RUC / C.I.**, y su clave. Si entra desde el enlace del catálogo (`/cliente?c=identificador`), el comercio ya viene cargado.
-- **Cómo se crea la clave:** de dos maneras.
-  1. El cliente la elige en el formulario del pedido (campo "Creá tu clave", de 4 a 20 caracteres). Si lo deja vacío, la app le genera una de 6 números. Se muestra en pantalla junto a los códigos.
-  2. El gerente crea al cliente en **Clientes → Nuevo cliente**, con su nombre, RUC, teléfono y una clave (o se genera sola). La clave se muestra una sola vez para enviársela al cliente.
-- El cliente ve sus pedidos con productos, total y estado (Recibido, En preparación, Entregado, Cancelado), y puede escribirle al comercio por WhatsApp.
-- Si un cliente pierde su clave, o es un cliente anterior a esta versión, el gerente entra a **Clientes** y toca **Generar clave nueva** en su ficha.
+- En la portada hay un botón **Soy cliente: ver mis pedidos**. El cliente entra con dos datos que **le entrega el comercio**: **Usuario** (su código de cliente, por ejemplo `CLX-24523`) y **Clave de acceso**. Si entra desde el enlace `/cliente?c=identificador`, el comercio ya viene cargado.
+- **No se puede entrar con el RUC / C.I.** ni con el nombre: solo con el código y la clave. Así nadie puede ver los datos de otra persona sabiendo su RUC.
+- **Quién crea el acceso:** solo el gerente. Cuando un cliente hace un pedido, la app le asigna su código, pero **no** le crea clave. El gerente, desde **Clientes**, tiene dos caminos: crear al cliente en **Nuevo cliente** (usuario y clave se crean juntos) o tocar **Enviar datos** en su ficha (si no tiene clave, la crea y se la manda por WhatsApp).
+- Un pedido público no modifica los datos de un cliente ya registrado (solo completa lo que esté vacío). Los datos que escribió el cliente en ese pedido se ven igual en el pedido. El gerente corrige la ficha con **Editar**.
+- El cliente ve sus pedidos con productos, total y estado, y puede escribirle al comercio por WhatsApp.
+- Plan A: no incluye este portal.
+
+## Fichas de clientes (panel del gerente)
+- En **Clientes → Nuevo cliente** se cargan nombre, RUC o C.I., teléfono, dirección, correo y (en planes B y C) la clave.
+- Cada ficha tiene: **Enviar datos** (abre WhatsApp al teléfono del cliente con el enlace del catálogo, su código y, en planes B y C, el enlace de "Mis pedidos" con su clave; si el cliente todavía no tiene clave, la genera), **Editar** (todos los datos, incluida la ubicación) y **Eliminar** (pide confirmación; los pedidos anteriores se conservan en la pestaña Pedidos).
 
 ## Qué puede editar cada gerente
 - Nombre del negocio, logo, color principal y WhatsApp que recibe los pedidos.

@@ -198,7 +198,6 @@ input[aria-invalid="true"] { border-color: var(--danger); }
       <label class="f" for="dir">Dirección o ciudad<input type="text" id="dir" autocomplete="street-address" placeholder="Ej: Barrio Centro, Encarnación"></label>
       <label class="f" for="mail">Correo (opcional)<input type="text" id="mail" inputmode="email" autocomplete="email" placeholder="correo@ejemplo.com"></label>
     </div>
-    <label class="f" id="claveRow" for="clave">Creá tu clave para ver tus pedidos (opcional)<input type="text" id="clave" autocomplete="off" maxlength="20" placeholder="De 4 a 20 caracteres. Si la dejás vacía, te damos una"></label>
     <label class="f" for="mapa">Ubicación para el delivery (Google Maps, opcional)<input type="text" id="mapa" inputmode="url" autocomplete="off" placeholder="Pegá el enlace de Google Maps"></label>
     <button class="btn ghost" type="button" id="geoBtn" data-act="geo">📍 Usar mi ubicación actual</button>
     <p class="note" id="geoNote" hidden></p>
@@ -214,8 +213,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
     <div id="doneBox" hidden>
       <h4 class="fh">¡Pedido registrado!</h4>
       <div class="codes"><div><small>Código de pedido</small><b id="oc"></b></div><div><small>Código de cliente</small><b id="cc"></b></div></div>
-      <div class="codes" id="pinBox" hidden><div style="grid-column:1/-1"><small>Tu clave de cliente (para ver tus pedidos)</small><b id="pinv"></b></div></div>
-      <p class="note">Guardá estos códigos<span id="pinNote"></span>. Tocá el botón para enviar tu pedido por WhatsApp. Es el último paso.</p>
+      <p class="note">Guardá estos códigos. Para ver tus pedidos en línea, pedile al comercio tus datos de acceso. Tocá el botón para enviar tu pedido por WhatsApp. Es el último paso.</p>
       <div class="actions">
         <a class="btn" id="waBtn" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
         <button class="btn ghost" type="button" data-act="copy">Copiar mensaje</button>
@@ -369,13 +367,11 @@ function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function deviceId() { var d = lsGet("vl-dev"); if (!d) { d = Math.random().toString(36).slice(2) + Date.now().toString(36); lsSet("vl-dev", d); } return d; }
 function remembered() { try { return JSON.parse(lsGet("vl-c-" + SLUG) || "null"); } catch (e) { return null; } }
 function prefill() {
-  if (D.portal === false) document.getElementById("claveRow").hidden = true;
   var r = remembered(); if (!r) return;
   [["cliente", "name"], ["ruc", "ruc"], ["tel", "tel"], ["dir", "dir"], ["mail", "mail"], ["mapa", "map"]].forEach(function (p) {
     var el = document.getElementById(p[0]); if (el && !el.value && r[p[1]]) el.value = r[p[1]];
   });
   var k = document.getElementById("known");
-  if (r.pin || D.portal === false) document.getElementById("claveRow").hidden = true;
   if (r.code) { k.hidden = false; k.innerHTML = "Tu código de cliente: " + esc(r.code) + (D.portal === false ? "" : ' · <a href="/cliente?c=' + encodeURIComponent(SLUG) + '">Ver mis pedidos</a>'); }
 }
 function geoHere() {
@@ -396,18 +392,13 @@ async function submitOrder() {
   if (!billingOk()) return;
   var btn = document.getElementById("submit"), toast = document.getElementById("toast"), plain = document.getElementById("plain");
   btn.disabled = true; btn.textContent = "Enviando…"; plain.hidden = true;
-  var customer = { name: val("cliente"), ruc: val("ruc"), tel: val("tel"), dir: val("dir"), mail: val("mail"), map: val("mapa"), pin: val("clave") };
+  var customer = { name: val("cliente"), ruc: val("ruc"), tel: val("tel"), dir: val("dir"), mail: val("mail"), map: val("mapa") };
   try {
     var r = await fetch("/api/order", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ c: SLUG, items: Object.keys(sel).map(function (k) { return { id: +k, qty: sel[k] }; }), customer: customer, notes: val("notas"), device: deviceId() }) });
     var d = {}; try { d = await r.json(); } catch (e) {}
     if (!r.ok) throw new Error(d.error || "No se pudo registrar el pedido.");
-    var prev = remembered() || {};
-    var pinNow = d.customerPin || (prev.code === d.customerCode ? prev.pin : "") || "";
-    lsSet("vl-c-" + SLUG, JSON.stringify(Object.assign({}, customer, { code: d.customerCode, pin: pinNow })));
-    document.getElementById("pinBox").hidden = !pinNow || D.portal === false;
-    document.getElementById("pinv").textContent = pinNow;
-    document.getElementById("pinNote").textContent = pinNow ? " y tu clave" : "";
+    lsSet("vl-c-" + SLUG, JSON.stringify(Object.assign({}, customer, { code: d.customerCode })));
     document.getElementById("myOrders").hidden = D.portal === false;
     document.getElementById("myOrders").href = "/cliente?c=" + encodeURIComponent(SLUG);
     finalMsg = orderMessage({ order: d.orderCode, customer: d.customerCode, total: d.total });
