@@ -48,6 +48,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .cred pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 500 .85rem var(--font-body); }
 .login { margin-top: 12vh; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.clave { margin: 0 0 6px; font-size: 1.05rem; }
+.clave b { font-family: ui-monospace, Menlo, Consolas, monospace; background: var(--accent-soft); padding: 2px 8px; border-radius: 6px; letter-spacing: .04em; user-select: all; }
 </style></head>
 <body>
 <div id="app" class="wrap"></div>
@@ -90,6 +92,7 @@ function render() {
     var url = location.origin + "/c/" + s.slug;
     h += '<div class="shop"><div class="head"><b>' + esc(s.name) + '</b><span class="note">' + esc(s.num) + '</span></div>' +
       '<p class="note">Identificador: <b>' + esc(s.slug) + "</b></p>" +
+      (s.pw ? '<p class="clave">Clave de acceso: <b>' + esc(s.pw) + "</b></p>" : '<p class="note">Clave de acceso: el gerente ya la cambió por una propia (no se muestra). Con Cambiar clave generás una nueva.</p>') +
       '<p class="note">Catálogo: <a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(url) + "</a></p>" +
       '<p class="note">WhatsApp: ' + (s.admin ? "+" + esc(s.admin) : "sin cargar") + " · " + esc((PLAN_NAMES[s.plan] || s.plan)) + "</p>";
     if (editing === s.slug) {
@@ -98,7 +101,7 @@ function render() {
     } else if (resetFor === s.slug) {
       h += '<label class="f" for="rp">Clave nueva<input type="text" id="rp" value="' + genPass() + '"></label><div class="row"><button class="btn small" type="button" data-act="doreset" data-slug="' + esc(s.slug) + '">Cambiar clave</button><button class="btn ghost small" type="button" data-act="cancelreset">Cancelar</button></div>';
     } else {
-      h += '<div class="row"><button class="btn ghost small" type="button" data-act="edit" data-slug="' + esc(s.slug) + '">Editar</button><button class="btn ghost small" type="button" data-act="reset" data-slug="' + esc(s.slug) + '">Cambiar clave</button>' + (s.hasPw ? '<button class="btn ghost small" type="button" data-act="showpw" data-slug="' + esc(s.slug) + '">Ver clave</button>' : "") +
+      h += '<div class="row"><button class="btn ghost small" type="button" data-act="edit" data-slug="' + esc(s.slug) + '">Editar</button><button class="btn ghost small" type="button" data-act="reset" data-slug="' + esc(s.slug) + '">Cambiar clave</button>' +
         '<button class="btn ghost danger small" type="button" data-act="del" data-slug="' + esc(s.slug) + '">' + (delFor === s.slug ? "Sí, eliminar todo" : "Eliminar") + "</button></div>";
       if (delFor === s.slug) h += '<p class="note">Se borran el catálogo, las fotos y el acceso de este comercio. No se puede deshacer.</p>';
     }
