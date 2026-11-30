@@ -18,6 +18,10 @@ Cada comercio tiene su propio catálogo, con su nombre, logo, color, textos y cl
 5. **Redeploy:** en **Deployments**, menú (⋯) del último despliegue, **Redeploy**. Sin este paso, las variables nuevas no se aplican.
 6. Entrá a `https://TU-PROYECTO.vercel.app/super`, ingresá con la clave maestra y creá el primer comercio.
 
+## Número de comercio
+- Al crear un comercio en `/super`, la app le asigna un **número de comercio** al azar, con formato `CMX-35847`, que no se repite y no cambia. Aparece en la lista de `/super`, en los datos para entregar al gerente y en el panel del gerente (debajo de "Administrador"). Los comercios anteriores reciben su número la primera vez que abrís `/super`.
+- El número sirve para identificar al comercio (por ejemplo, al cobrar o dar soporte). El **identificador** sigue siendo lo que se usa para entrar a `/admin` y en el enlace del catálogo.
+
 ## Cómo se da de alta un comercio
 1. En `/super`, escribí el nombre del negocio. El identificador se completa solo (podés cambiarlo).
 2. Dejá la clave que sugiere la app o escribí otra, y tocá **Crear comercio**.
@@ -25,7 +29,7 @@ Cada comercio tiene su propio catálogo, con su nombre, logo, color, textos y cl
 4. El gerente entra a `/admin` con su identificador y clave. Lo primero que tiene que cargar es el **WhatsApp que recibe los pedidos** (si no se lo cargó al crear el comercio), y después personaliza todo y toca **Guardar y publicar**.
 
 ## Códigos de pedido y de cliente
-- Cuando un cliente toca **Enviar pedido**, la app guarda el pedido y le asigna un **código de pedido** (`P-0001`, `P-0002`, …) y un **código de cliente** (`C-482715`, `C-109834`, …). Los pedidos se numeran en orden, por comercio. Los códigos de cliente son al azar (6 números) y no se repiten dentro del comercio. Los clientes que ya tenían código (C-0001, etc.) lo conservan.
+- Cuando un cliente toca **Enviar pedido**, la app guarda el pedido y le asigna un **código de pedido** (`P-0001`, `P-0002`, …) y un **código de cliente** (`CLX-24523`, `CLX-80317`, …). Los pedidos se numeran en orden, por comercio. Los códigos de cliente son al azar, con formato `CLX-24523`, y no se repiten dentro del comercio. Cada cliente recibe su código **una sola vez** y lo conserva en todos sus pedidos. Los clientes que ya tenían código (C-0001, C-482715, etc.) lo conservan y siguen entrando igual.
 - El cliente ve los dos códigos en pantalla y recién después toca **Enviar por WhatsApp**. El mensaje llega con los códigos incluidos.
 - Si el mismo cliente vuelve a pedir, conserva su código. Se lo reconoce por su RUC o C.I. (o por su teléfono si no pone RUC), aunque pida desde otro celular. En su propio celular, la app le recuerda los datos y su código.
 - Si por algún problema de internet no se puede registrar el pedido, el cliente puede enviarlo igual por WhatsApp, pero sin código.
@@ -54,7 +58,7 @@ Cada comercio tiene su propio catálogo, con su nombre, logo, color, textos y cl
 - El campo es opcional y se muestra aunque el comercio no pida datos de factura.
 
 ## Portal del cliente (`/cliente`)
-- En la portada hay un botón **Soy cliente: ver mis pedidos**. El cliente escribe su código de cliente (`C-482715`) **o su RUC / C.I.**, y su clave. Si entra desde el enlace del catálogo (`/cliente?c=identificador`), el comercio ya viene cargado.
+- En la portada hay un botón **Soy cliente: ver mis pedidos**. El cliente escribe su código de cliente (`CLX-24523`) **o su RUC / C.I.**, y su clave. Si entra desde el enlace del catálogo (`/cliente?c=identificador`), el comercio ya viene cargado.
 - **Cómo se crea la clave:** de dos maneras.
   1. El cliente la elige en el formulario del pedido (campo "Creá tu clave", de 4 a 20 caracteres). Si lo deja vacío, la app le genera una de 6 números. Se muestra en pantalla junto a los códigos.
   2. El gerente crea al cliente en **Clientes → Nuevo cliente**, con su nombre, RUC, teléfono y una clave (o se genera sola). La clave se muestra una sola vez para enviársela al cliente.
