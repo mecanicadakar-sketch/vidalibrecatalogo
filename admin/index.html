@@ -185,12 +185,27 @@ function ordList() {
 function mapLink(u) { return /^https?:\/\//i.test(u || "") ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">Abrir en Google Maps</a>' : "—"; }
 function custList() {
   var list = ord.customers.filter(function (c) { return matches(c, q); });
-  if (!list.length) return '<p class="note">' + (ord.customers.length ? "No hay clientes con esa búsqueda." : "Todavía no hay clientes. Se crean solos cuando alguien envía su primer pedido.") + "</p>";
+  if (!list.length) return '<p class="note">' + (ord.customers.length ? "No hay clientes con esa búsqueda." : "Todavía no hay clientes. Se crean solos cuando alguien envía su primer pedido, o los creás vos arriba.") + "</p>";
   return list.map(function (c) {
-    return '<article class="card"><div class="edhead"><h2>' + esc(c.code) + '</h2><span class="pill">' + c.orders + (c.orders === 1 ? " pedido" : " pedidos") + "</span></div>" +
-      '<div class="kv"><span>Nombre</span><span>' + esc(c.name || "—") + "</span><span>RUC / C.I.</span><span>" + esc(c.ruc || "—") + "</span><span>Teléfono</span><span>" + esc(c.tel || "—") + "</span><span>Dirección</span><span>" + esc(c.dir || "—") + "</span><span>Correo</span><span>" + esc(c.mail || "—") + "</span><span>Ubicación</span><span>" + mapLink(c.map) + "</span><span>Último pedido</span><span>" + esc(fmtDate(c.last)) + "</span></div>" +
-      (ord.pins[c.code] ? '<p class="status ok" role="status">Clave nueva: <b>' + esc(ord.pins[c.code]) + "</b>. Enviásela al cliente; no se vuelve a mostrar.</p>" : "") +
-      (cfg.portal ? '<button class="btn ghost small" type="button" data-act="resetpin" data-code="' + esc(c.code) + '">' + (c.hasPin ? "Generar clave nueva" : "Generar clave de cliente") + "</button>" : "") + "</article>";
+    var head = '<article class="card"><div class="edhead"><h2>' + esc(c.code) + '</h2><span class="pill">' + c.orders + (c.orders === 1 ? " pedido" : " pedidos") + "</span></div>";
+    if (ord.editing === c.code) {
+      var fld = function (id, label, val, type) { return '<label class="f" for="' + id + '">' + label + '<input type="' + (type || "text") + '" id="' + id + '" autocomplete="off" value="' + esc(val || "") + '"></label>'; };
+      return head + fld("ecName", "Nombre o razón social *", c.name) + fld("ecRuc", "RUC o C.I.", c.ruc) + fld("ecTel", "Teléfono", c.tel, "tel") + fld("ecDir", "Dirección", c.dir) + fld("ecMail", "Correo", c.mail, "email") + fld("ecMap", "Ubicación (enlace de Google Maps)", c.map) +
+        '<div class="row"><button class="btn small" type="button" data-act="savecust" data-code="' + esc(c.code) + '">Guardar cambios</button><button class="btn ghost small" type="button" data-act="canceleditcust">Cancelar</button></div></article>';
+    }
+    var wl = (ord.links || {})[c.code];
+    return head +
+      '<div class="kv"><span>Nombre</span><span>' + esc(c.name || "—") + "</span><span>RUC / C.I.</span><span>" + esc(c.ruc || "—") + "</span><span>Teléfono</span><span>" + esc(c.tel || "—") + "</span><span>Dirección</span><span>" + esc(c.dir || "—") + "</span><span>Correo</span><span>" + esc(c.mail || "—") + "</span><span>Ubicación</span><span>" + mapLink(c.map) + "</span><span>Último pedido</span><span>" + (c.last ? esc(fmtDate(c.last)) : "—") + "</span></div>" +
+      (ord.pins[c.code] ? '<p class="status ok" role="status">Usuario: <b>' + esc(c.code) + '</b> · Clave de acceso: <b>' + esc(ord.pins[c.code]) + "</b>.</p>" : "") +
+      (wl ? '<p class="status ok" role="status">Si no se abrió WhatsApp: <a href="' + esc(wl) + '" target="_blank" rel="noopener">abrir WhatsApp con los datos</a></p>' : "") +
+      (cfg.portal && !c.hasPin ? '<p class="note">Todavía no tiene acceso a "Mis pedidos". Tocá Enviar datos (le crea la clave y se la manda).</p>' : "") +
+      (cfg.portal && c.hasPin && !c.canView ? '<p class="note">La clave no se puede ver. Si la olvidó, generá una nueva.</p>' : "") +
+      '<div class="row"><button class="btn small" type="button" data-act="sendcust" data-code="' + esc(c.code) + '">Enviar datos</button>' +
+      '<button class="btn ghost small" type="button" data-act="editcust" data-code="' + esc(c.code) + '">Editar</button>' +
+      '<button class="btn ghost danger small" type="button" data-act="delcust" data-code="' + esc(c.code) + '">' + (ord.delFor === c.code ? "Sí, eliminar" : "Eliminar") + "</button></div>" +
+      (ord.delFor === c.code ? '<p class="note">Se borra el cliente y su clave. Sus pedidos anteriores se conservan en la pestaña Pedidos. <button class="btn ghost small" type="button" data-act="canceldel">Cancelar</button></p>' : "") +
+      (cfg.portal ? '<div class="row">' + (c.canView && !ord.pins[c.code] ? '<button class="btn ghost small" type="button" data-act="showpin" data-code="' + esc(c.code) + '">Ver clave</button>' : "") +
+        '<button class="btn ghost small" type="button" data-act="resetpin" data-code="' + esc(c.code) + '">' + (c.hasPin ? "Generar clave nueva" : "Generar clave de acceso") + "</button></div>" : "") + "</article>";
   }).join("");
 }
 function ordersHtml(which) {
@@ -205,9 +220,11 @@ function ordersHtml(which) {
       '<label class="f" for="ncName">Nombre o razón social *<input type="text" id="ncName" autocomplete="off"></label>' +
       '<label class="f" for="ncRuc">RUC o C.I.<input type="text" id="ncRuc" autocomplete="off"></label>' +
       '<label class="f" for="ncTel">Teléfono<input type="tel" id="ncTel" autocomplete="off"></label>' +
-      (cfg.portal ? '<label class="f" for="ncPin">Clave de cliente (4 a 20 caracteres; vacía = se genera sola)<input type="text" id="ncPin" autocomplete="off" maxlength="20"></label>' : '<p class="note">Tu plan no incluye el portal "Mis pedidos" para clientes, por eso no se crean claves.</p>') +
+      '<label class="f" for="ncDir">Dirección<input type="text" id="ncDir" autocomplete="off"></label>' +
+      '<label class="f" for="ncMail">Correo<input type="email" id="ncMail" autocomplete="off"></label>' +
+      (cfg.portal ? '<label class="f" for="ncPin">Clave de acceso (4 a 20 caracteres; vacía = se genera sola)<input type="text" id="ncPin" autocomplete="off" maxlength="20"></label>' : '<p class="note">Tu plan no incluye el portal "Mis pedidos" para clientes, por eso no se crean claves.</p>') +
       '<button class="btn small" type="button" data-act="newcust">Crear cliente</button>' +
-      (ord.created ? '<p class="status ok" role="status">Cliente creado: <b>' + esc(ord.created.code) + "</b>" + (ord.created.pin ? " · clave: <b>" + esc(ord.created.pin) + "</b>. Enviásela al cliente; no se vuelve a mostrar." : ".") + "</p>" : "");
+      (ord.created ? '<p class="status ok" role="status">Cliente creado: <b>' + esc(ord.created.code) + "</b>" + (ord.created.pin ? " (usuario) · Clave de acceso: <b>" + esc(ord.created.pin) + "</b>. Tocá Enviar datos en su ficha para mandárselos por WhatsApp." : ".") + "</p>" : "");
   }
   return h + "</section>" + (ord.loading ? "" : '<div id="res" style="display:flex;flex-direction:column;gap:14px">' + (which === "ord" ? ordList() : custList()) + "</div>");
 }
@@ -263,16 +280,60 @@ async function loadOrders() {
 async function newCust() {
   var v = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ""; };
   try {
-    var d = await api("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, action: "newcust", name: v("ncName"), ruc: v("ncRuc"), tel: v("ncTel"), pin: v("ncPin") }) });
+    var d = await api("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, action: "newcust", name: v("ncName"), ruc: v("ncRuc"), tel: v("ncTel"), dir: v("ncDir"), mail: v("ncMail"), pin: v("ncPin") }) });
     ord.created = d; ord.err = "";
     await loadOrders(); ord.created = d; render(); return;
+  } catch (e) { ord.err = e.message; }
+  render();
+}
+function oapi(body) { body.slug = slug; body.password = pw; return api("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+async function sendData(code) {
+  var c = ord.customers.filter(function (x) { return x.code === code; })[0]; if (!c) return;
+  var n = digits(c.tel); if (n.charAt(0) === "0") n = "595" + n.slice(1);
+  if (n.length < 9 || n.length > 15) { ord.err = "Este cliente no tiene un teléfono válido. Tocá Editar y cargalo."; render(); return; }
+  var pin = "";
+  try {
+    if (cfg.portal) {
+      if (c.canView) pin = (await oapi({ action: "showpin", code: code })).pin;
+      else if (!c.hasPin) { pin = (await oapi({ action: "resetpin", code: code })).pin; c.hasPin = true; c.canView = true; }
+    }
+  } catch (e) { ord.err = e.message; render(); return; }
+  var t = "¡Hola" + (c.name ? " " + c.name : "") + "! Estos son tus datos en " + cfg.name + ":\n\nCatálogo: " + catalogUrl() + "\nCódigo de cliente: " + c.code;
+  if (cfg.portal) {
+    t += "\n\nPara ver tus pedidos entrá a: " + location.origin + "/cliente?c=" + slug + "\nUsuario: " + c.code + (pin ? "\nClave de acceso: " + pin : "\nClave de acceso: la que te entregamos antes");
+  }
+  t += "\n\nCualquier consulta, escribinos.";
+  var url = "https://wa.me/" + n + "?text=" + encodeURIComponent(t);
+  ord.err = ""; ord.links = ord.links || {}; delete ord.links[code];
+  var w = null; try { w = window.open(url, "_blank", "noopener"); } catch (e2) {}
+  if (!w) ord.links[code] = url;
+  if (pin) ord.pins[code] = pin;
+  render();
+}
+async function saveCust(code) {
+  var v = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ""; };
+  try {
+    await oapi({ action: "editcust", code: code, name: v("ecName"), ruc: v("ecRuc"), tel: v("ecTel"), dir: v("ecDir"), mail: v("ecMail"), map: v("ecMap") });
+    ord.editing = ""; ord.err = ""; await loadOrders(); return;
+  } catch (e) { ord.err = e.message; }
+  render();
+}
+async function delCust(code) {
+  if (ord.delFor !== code) { ord.delFor = code; render(); return; }
+  try { await oapi({ action: "delcust", code: code }); ord.delFor = ""; ord.err = ""; await loadOrders(); return; } catch (e) { ord.err = e.message; }
+  render();
+}
+async function showPin(code) {
+  try {
+    var d = await api("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, action: "showpin", code: code }) });
+    ord.pins[code] = d.pin; ord.err = "";
   } catch (e) { ord.err = e.message; }
   render();
 }
 async function resetPin(code) {
   try {
     var d = await api("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, action: "resetpin", code: code }) });
-    ord.pins[code] = d.pin; ord.customers.forEach(function (c) { if (c.code === code) c.hasPin = true; }); ord.err = "";
+    ord.pins[code] = d.pin; ord.customers.forEach(function (c) { if (c.code === code) { c.hasPin = true; c.canView = true; } }); ord.err = "";
   } catch (e) { ord.err = e.message; }
   render();
 }
@@ -419,9 +480,16 @@ app.addEventListener("click", function (e) {
   var b = e.target.closest("[data-act]"); if (!b) return;
   var act = b.getAttribute("data-act"), pid = b.getAttribute("data-pid");
   if (act === "tab-cat") { tab = "cat"; render(); return; }
-  if (act === "tab-ord" || act === "tab-cust") { tab = act === "tab-ord" ? "ord" : "cust"; q = ""; if (!ord.loaded) loadOrders(); else render(); return; }
+  if (act === "tab-ord" || act === "tab-cust") { tab = act === "tab-ord" ? "ord" : "cust"; q = ""; loadOrders(); return; }
   if (act === "reload") { loadOrders(); return; }
   if (act === "newcust") { newCust(); return; }
+  if (act === "sendcust") { sendData(b.getAttribute("data-code")); return; }
+  if (act === "editcust") { ord.editing = b.getAttribute("data-code"); ord.delFor = ""; render(); return; }
+  if (act === "canceleditcust") { ord.editing = ""; render(); return; }
+  if (act === "savecust") { saveCust(b.getAttribute("data-code")); return; }
+  if (act === "delcust") { delCust(b.getAttribute("data-code")); return; }
+  if (act === "canceldel") { ord.delFor = ""; render(); return; }
+  if (act === "showpin") { showPin(b.getAttribute("data-code")); return; }
   if (act === "resetpin") { resetPin(b.getAttribute("data-code")); return; }
   if (act === "toggle") { var cd = b.getAttribute("data-code"); openOrder = openOrder === cd ? "" : cd; render(); return; }
   if (act === "csvo") {
