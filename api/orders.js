@@ -1,8 +1,11 @@
 // POST /api/orders {slug, password, action:"list"|"status", ...}: pedidos y clientes de un comercio.
 const crypto = require("crypto");
-const { redis, parse, verifyShop, hashPw, newCustCode, PLANS, planOf, sendError, slugOf, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad, codeNum } = require("./_lib");
+const { redis, parse, verifyShop, hashPw, encText, decText, newCustCode, PLANS, planOf, sendError, slugOf, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad, codeNum } = require("./_lib");
 
 const STATUS = ["nuevo", "preparando", "entregado", "cancelado"];
+const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+const norm = (s) => String(s || "").replace(/[^0-9a-z]/gi, "").toLowerCase();
+const mapUrl = (s) => (/^https?:\/\//i.test(clean(s, 400)) ? clean(s, 400) : "");
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "Método no permitido." });
@@ -24,8 +27,6 @@ module.exports = async (req, res) => {
     }
 
     if (b.action === "newcust") {
-      const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
-      const norm = (s) => String(s || "").replace(/[^0-9a-z]/gi, "").toLowerCase();
       const name = clean(b.name, 80), ruc = clean(b.ruc, 30), tel = clean(b.tel, 30), mine = clean(b.pin, 20);
       if (!name) return res.status(400).json({ error: "Escribí el nombre del cliente." });
       if (mine && mine.length < 4) return res.status(400).json({ error: "La clave debe tener al menos 4 caracteres." });
@@ -36,11 +37,46 @@ module.exports = async (req, res) => {
       }
       const code = await newCustCode(slug), pin = mine || String(crypto.randomInt(100000, 1000000));
       const portal = PLANS[planOf(shop)].portal;
-      const rec = { code, created: Date.now(), orders: 0, name, ruc, tel, dir: "", mail: "", map: "", pw: portal ? hashPw(pin) : "", idx: key };
+      const rec = { code, created: Date.now(), orders: 0, name, ruc, tel, dir: clean(b.dir, 120), mail: clean(b.mail, 80), map: mapUrl(b.map), pw: portal ? hashPw(pin) : "", pwEnc: portal ? encText(pin) : "", idx: key };
       const cmds = [["SET", custKey(slug, code), JSON.stringify(rec)], ["SADD", custsSet(slug), code]];
       if (key) cmds.push(["SET", custIdx(slug, key), code]);
       await redis(cmds);
       return res.status(200).json({ code, pin: portal ? pin : "" });
+    }
+
+    if (b.action === "editcust" || b.action === "delcust") {
+      const code = String(b.code || "");
+      if (!/^(C|CLX)-\d+$/.test(code)) return res.status(400).json({ error: "Datos inválidos." });
+      const [raw] = await redis([["GET", custKey(slug, code)]]);
+      const c = parse(raw);
+      if (!c) return res.status(404).json({ error: "No existe ese cliente." });
+      if (b.action === "delcust") {
+        await redis([["DEL", custKey(slug, code), ...(c.idx ? [custIdx(slug, c.idx)] : [])], ["SREM", custsSet(slug), code]]);
+        return res.status(200).json({ ok: true });
+      }
+      const name = clean(b.name, 80), ruc = clean(b.ruc, 30), tel = clean(b.tel, 30);
+      if (!name) return res.status(400).json({ error: "Escribí el nombre del cliente." });
+      const key = norm(ruc) ? "r" + norm(ruc) : norm(tel) ? "t" + norm(tel) : c.idx && /^d/.test(c.idx) ? c.idx : "";
+      if (key && key !== c.idx) {
+        const [other] = await redis([["GET", custIdx(slug, key)]]);
+        if (other && other !== code) return res.status(409).json({ error: "Ese RUC o teléfono ya pertenece a otro cliente: " + other + "." });
+      }
+      const oldIdx = c.idx || "";
+      Object.assign(c, { name, ruc, tel, dir: clean(b.dir, 120), mail: clean(b.mail, 80), map: mapUrl(b.map), idx: key });
+      const cmds = [["SET", custKey(slug, code), JSON.stringify(c)]];
+      if (key && key !== oldIdx) cmds.push(["SET", custIdx(slug, key), code]);
+      if (oldIdx && oldIdx !== key) cmds.push(["DEL", custIdx(slug, oldIdx)]);
+      await redis(cmds);
+      return res.status(200).json({ ok: true });
+    }
+
+    if (b.action === "showpin") {
+      const code = String(b.code || "");
+      if (!/^(C|CLX)-\d+$/.test(code)) return res.status(400).json({ error: "Datos inválidos." });
+      const [raw] = await redis([["GET", custKey(slug, code)]]);
+      const c = parse(raw), pin = c ? decText(c.pwEnc) : "";
+      if (!pin) return res.status(404).json({ error: "Esa clave no se puede ver. Generá una nueva." });
+      return res.status(200).json({ pin });
     }
 
     if (b.action === "resetpin") {
@@ -51,7 +87,7 @@ module.exports = async (req, res) => {
       const c = parse(raw);
       if (!c) return res.status(404).json({ error: "No existe ese cliente." });
       const pin = String(crypto.randomInt(100000, 1000000));
-      c.pw = hashPw(pin);
+      c.pw = hashPw(pin); c.pwEnc = encText(pin);
       await redis([["SET", custKey(slug, code), JSON.stringify(c)]]);
       return res.status(200).json({ pin });
     }
@@ -62,7 +98,7 @@ module.exports = async (req, res) => {
     const oRows = oCodes.length ? (await redis([["MGET", ...oCodes.map((c) => ordKey(slug, c))]]))[0] || [] : [];
     const cRows = cCodes.length ? (await redis([["MGET", ...cCodes.map((c) => custKey(slug, c))]]))[0] || [] : [];
     const orders = oRows.map(parse).filter(Boolean);
-    const customers = cRows.map(parse).filter(Boolean).sort((x, y) => (y.last || y.created || 0) - (x.last || x.created || 0)).slice(0, 500).map((c) => ({ code: c.code, name: c.name, ruc: c.ruc, tel: c.tel, dir: c.dir, mail: c.mail, map: c.map, orders: c.orders || 0, created: c.created, last: c.last, hasPin: !!c.pw }));
+    const customers = cRows.map(parse).filter(Boolean).sort((x, y) => (y.last || y.created || 0) - (x.last || x.created || 0)).slice(0, 500).map((c) => ({ code: c.code, name: c.name, ruc: c.ruc, tel: c.tel, dir: c.dir, mail: c.mail, map: c.map, orders: c.orders || 0, created: c.created, last: c.last, hasPin: !!c.pw, canView: !!c.pwEnc }));
     return res.status(200).json({ orders, customers, totals: { orders: (oc || []).length, customers: (cc || []).length } });
   } catch (e) {
     return sendError(res, e);

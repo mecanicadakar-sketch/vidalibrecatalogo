@@ -118,6 +118,24 @@ function checkPw(pw, stored) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+// Texto recuperable (cifrado con una llave derivada de MASTER_PASSWORD): sirve para que el dueño o el
+// gerente puedan volver a ver una clave que la app generó. Si MASTER_PASSWORD cambia, ya no se puede leer.
+function encKey() { const m = process.env.MASTER_PASSWORD; return m ? crypto.createHash("sha256").update("vl-enc:" + m).digest() : null; }
+function encText(t) {
+  const k = encKey(); if (!k) return "";
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", k, iv);
+  const ct = Buffer.concat([c.update(String(t), "utf8"), c.final()]);
+  return [iv.toString("hex"), c.getAuthTag().toString("hex"), ct.toString("hex")].join(":");
+}
+function decText(blob) {
+  try {
+    const k = encKey(); if (!k || !blob) return "";
+    const [iv, tag, ct] = String(blob).split(":");
+    const d = crypto.createDecipheriv("aes-256-gcm", k, Buffer.from(iv, "hex")); d.setAuthTag(Buffer.from(tag, "hex"));
+    return Buffer.concat([d.update(Buffer.from(ct, "hex")), d.final()]).toString("utf8");
+  } catch (e) { return ""; }
+}
+
 // ---- Negocios ----
 const RESERVED = new Set(["admin", "super", "api", "c", "www", "static", "assets"]);
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,30}$/;
@@ -217,6 +235,6 @@ function sendError(res, e) {
 }
 
 module.exports = {
-  redis, parse, masterOk, hashPw, checkPw, slugOf, newSlugOk, getShop, verifyShop, readCatalog, sendError, newCustCode, newShopNum, numKey, PLANS, planOf,
+  redis, parse, masterOk, hashPw, checkPw, slugOf, newSlugOk, getShop, verifyShop, readCatalog, sendError, encText, decText, newCustCode, newShopNum, numKey, PLANS, planOf,
   KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad, codeNum,
 };

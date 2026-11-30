@@ -35,7 +35,7 @@ module.exports = async (req, res) => {
     next.billing = s.billing !== false;
     if (s.newPassword) {
       if (String(s.newPassword).length < 6) return res.status(400).json({ error: "La clave nueva debe tener al menos 6 caracteres." });
-      next.pw = hashPw(s.newPassword);
+      next.pw = hashPw(s.newPassword); delete next.pwEnc;
     }
     const cmds = [];
     if (typeof s.logo === "string" && /^data:image\/(png|jpeg|webp);base64,/.test(s.logo)) {

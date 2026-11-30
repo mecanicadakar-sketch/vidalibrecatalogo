@@ -1,5 +1,5 @@
 // POST /api/cliente {c, code, pin}: el cliente ve sus pedidos con su código y su clave de cliente.
-const { redis, parse, getShop, checkPw, PLANS, planOf, slugOf, sendError, custKey, custIdx, ordKey, ordersSet, pad, codeNum } = require("./_lib");
+const { redis, parse, getShop, checkPw, PLANS, planOf, slugOf, sendError, custKey, ordKey, ordersSet, pad, codeNum } = require("./_lib");
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "Método no permitido." });
@@ -14,15 +14,10 @@ module.exports = async (req, res) => {
     let code = "", cust = null;
     if (shop) {
       // Puede venir el código (C-0001) o el RUC / C.I. con el que hizo el pedido.
+      // Solo se entra con el código de cliente (usuario) que entregó el comercio. El RUC / C.I. no sirve para entrar.
       const m = idRaw.match(/^(clx|c)-?(\d+)$/i);
-      const nr = idRaw.replace(/[^0-9a-z]/gi, "").toLowerCase();
       const tries = [];
       if (m) tries.push(m[1].toLowerCase() === "clx" ? "CLX-" + m[2] : pad("C", parseInt(m[2], 10)));
-      else {
-        // Si no es un código, puede ser el RUC / C.I. con el que hizo el pedido.
-        if (nr) { const [f] = await redis([["GET", custIdx(slug, "r" + nr)]]); if (f) tries.push(f); }
-        if (/^\d+$/.test(nr) && parseInt(nr, 10) > 0 && nr.length <= 6) { if (nr.length === 5) tries.push("CLX-" + nr); tries.push(pad("C", parseInt(nr, 10))); }
-      }
       for (const t of tries) {
         const [raw] = await redis([["GET", custKey(slug, t)]]);
         const c = parse(raw);
@@ -30,7 +25,7 @@ module.exports = async (req, res) => {
       }
     }
     if (!shop || !cust) { checkPw(b.pin, "00:00"); return fail(); }
-    if (!cust.pw) return fail("Todavía no tenés clave de cliente. Hacé un pedido nuevo y la recibís, o pedísela al comercio.");
+    if (!cust.pw) return fail("Todavía no tenés acceso. Pedile al comercio tus datos de acceso (usuario y clave).");
     if (!checkPw(String(b.pin || "").trim(), cust.pw)) return fail();
 
     const [oc] = await redis([["SMEMBERS", ordersSet(slug)]]);
