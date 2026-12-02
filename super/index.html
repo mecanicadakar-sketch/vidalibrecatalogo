@@ -74,8 +74,8 @@ async function login(p) {
 }
 function waNumber(t) { var n = digits(t); if (n.charAt(0) === "0") n = "595" + n.slice(1); return n; }
 function shopMsg(s, clave) {
-  return "¡Hola! Te compartimos los datos de acceso de *" + s.name + "*:\n\nN.º de comercio: " + (s.num || "") + "\nCatálogo para tus clientes: " + location.origin + "/c/" + s.slug +
-    "\nPanel de administración: " + location.origin + "/admin\nIdentificador: " + s.slug + "\nClave de acceso: " + (clave || "la que definiste vos") +
+  return "¡Hola! Te compartimos los datos de acceso de *" + s.name + "*:\n\nCatálogo para tus clientes: " + location.origin + "/c/" + s.slug +
+    "\nPanel de administración: " + location.origin + "/admin\nUsuario (N.º de comercio): " + (s.num || "") + "\nClave de acceso: " + (clave || "la que definiste vos") +
     "\n\nEntrá al panel, cargá tus productos y tocá *Guardar y publicar*. Cualquier consulta, escribinos.";
 }
 function openWa(phone, text) {
@@ -162,7 +162,7 @@ app.addEventListener("click", async function (e) {
       busy = true;
       try {
         var dp = await call({ action: "showpw", slug: slug }), sh = shops.filter(function (x) { return x.slug === slug; })[0] || {};
-        cred = "Negocio: " + (sh.name || slug) + "\nN.º de comercio: " + (sh.num || "") + "\nCatálogo para clientes: " + location.origin + "/c/" + slug + "\nPanel del gerente: " + location.origin + "/admin\nIdentificador: " + slug + "\nClave: " + dp.pw;
+        cred = "Negocio: " + (sh.name || slug) + "\nCatálogo para clientes: " + location.origin + "/c/" + slug + "\nPanel del gerente: " + location.origin + "/admin\nUsuario (N.º de comercio): " + (sh.num || "") + "\nClave: " + dp.pw;
         say("Datos del comercio con su clave.", "ok");
       } catch (er) { say(er.message, "bad"); }
       busy = false; return render();
@@ -172,7 +172,7 @@ app.addEventListener("click", async function (e) {
       var name = document.getElementById("nn").value, sl = document.getElementById("ns").value, p = document.getElementById("np").value, w = document.getElementById("nw").value;
       var d = await call({ action: "create", name: name, slug: sl, newPassword: p, admin: digits(w), plan: document.getElementById("npl").value });
       shops = d.shops; var made = (d.shops.filter(function (x) { return x.slug === sl.trim().toLowerCase(); })[0] || {});
-      cred = "Negocio: " + name.trim() + "\nN.º de comercio: " + (made.num || "") + "\nCatálogo para clientes: " + location.origin + "/c/" + sl.trim().toLowerCase() + "\nPanel del gerente: " + location.origin + "/admin\nIdentificador: " + sl.trim().toLowerCase() + "\nClave: " + p;
+      cred = "Negocio: " + name.trim() + "\nCatálogo para clientes: " + location.origin + "/c/" + sl.trim().toLowerCase() + "\nPanel del gerente: " + location.origin + "/admin\nUsuario (N.º de comercio): " + (made.num || "") + "\nClave: " + p;
       credInfo = { slug: sl.trim().toLowerCase(), pw: p }; waLink = "";
       say("Comercio creado.", "ok");
     } else if (act === "saveedit") {
