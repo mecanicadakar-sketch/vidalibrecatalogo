@@ -64,12 +64,15 @@ module.exports = async (req, res) => {
     }
     // Un pedido público nunca pisa los datos de un cliente ya registrado: solo completa lo que esté vacío.
     // (El gerente corrige la ficha con "Editar".) Tampoco crea ni cambia claves de acceso: las entrega el gerente.
-    rec.name = rec.name || cust.name || "";
-    rec.ruc = rec.ruc || cust.ruc || "";
-    rec.tel = rec.tel || cust.tel || "";
-    rec.dir = rec.dir || cust.dir || "";
-    rec.mail = rec.mail || cust.mail || "";
-    rec.map = rec.map || cust.map || "";
+    // Con código de cliente, los datos escritos (otro nombre/RUC para facturar) valen solo para este pedido.
+    if (!knownRec) {
+      rec.name = rec.name || cust.name || "";
+      rec.ruc = rec.ruc || cust.ruc || "";
+      rec.tel = rec.tel || cust.tel || "";
+      rec.dir = rec.dir || cust.dir || "";
+      rec.mail = rec.mail || cust.mail || "";
+      rec.map = rec.map || cust.map || "";
+    }
     rec.orders = (rec.orders || 0) + 1; rec.last = now; if (!knownRec) rec.idx = key;
 
     const [on] = await redis([["INCR", seqKey(slug, "ord")]]);
