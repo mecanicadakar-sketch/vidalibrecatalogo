@@ -49,7 +49,8 @@ module.exports = async (req, res) => {
 
     // Productos
     const [metaRaw] = await redis([["GET", metaKey(slug)]]);
-    const oldIds = ((parse(metaRaw) || {}).order || []).filter((n) => Number.isInteger(n));
+    const oldMeta = parse(metaRaw) || {};
+    const oldIds = (oldMeta.order || []).filter((n) => Number.isInteger(n));
     const needed = new Set();
     list.forEach((p) => (Array.isArray(p.imgs) ? p.imgs : []).forEach((u) => {
       const m = typeof u === "string" && u.match(/^\/api\/img\?c=([a-z0-9-]+)&id=(\d+)&i=(\d)/);
@@ -63,7 +64,7 @@ module.exports = async (req, res) => {
     }
 
     const seen = new Set(), order = [], v = Date.now();
-    let nextId = Math.max(0, ...oldIds, ...list.map((p) => parseInt(p.id, 10) || 0)) + 1;
+    let nextId = Math.max(0, parseInt(oldMeta.seq, 10) || 0, ...oldIds, ...list.map((p) => parseInt(p.id, 10) || 0)) + 1;
     for (const p of list) {
       let id = parseInt(p.id, 10);
       if (!(id > 0) || seen.has(id)) id = nextId++;
@@ -83,7 +84,7 @@ module.exports = async (req, res) => {
     }
     const removed = oldIds.filter((id) => !seen.has(id));
     if (removed.length) await redis([["DEL", ...removed.map((id) => prodKey(slug, id))]]);
-    cmds.push(["SET", metaKey(slug), JSON.stringify({ order, v })]);
+    cmds.push(["SET", metaKey(slug), JSON.stringify({ order, v, seq: Math.max(nextId - 1, ...order) })]);
     cmds.push(["SET", shopKey(slug), JSON.stringify(next)]);
     await redis(cmds);
     return res.status(200).json(await readCatalog(slug, next));

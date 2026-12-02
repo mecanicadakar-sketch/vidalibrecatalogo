@@ -188,6 +188,19 @@ async function getShop(slug) {
   const [raw] = await redis([["GET", shopKey(slug)]]);
   return parse(raw);
 }
+// Acceso del gerente: con el N.º de comercio (CMX-48213). El identificador (slug) solo
+// sirve para comercios viejos que todavía no tienen número (se les asigna al entrar).
+async function resolveLogin(input) {
+  const t = String(input || "").trim();
+  const m = t.match(/^cmx[-\s]?(\d{1,10})$/i);
+  if (m) {
+    const [s] = await redis([["GET", numKey("CMX-" + m[1])]]);
+    return s ? String(s) : null;
+  }
+  const slug = slugOf(t);
+  const shop = await getShop(slug);
+  return shop && !shop.num ? slug : null;
+}
 async function verifyShop(slug, password) {
   const shop = await getShop(slugOf(slug));
   if (!shop) { checkPw(password, "00:00"); return null; }
@@ -199,6 +212,7 @@ async function readCatalog(slug, shop) {
   const [metaRaw] = await redis([["GET", metaKey(slug)]]);
   const meta = parse(metaRaw) || { order: [] };
   const order = Array.isArray(meta.order) ? meta.order : [];
+  const seq = Math.max(parseInt(meta.seq, 10) || 0, ...order.map((x) => parseInt(x, 10) || 0));
   let rows = [];
   if (order.length) rows = await redis([["MGET", ...order.map((id) => prodKey(slug, id))]]).then((r) => r[0] || []);
   const products = [];
@@ -213,6 +227,7 @@ async function readCatalog(slug, shop) {
   return {
     slug,
     num: shop.num || "",
+    seq,
     name: shop.name || slug,
     color: shop.color || "#0f7a52",
     admin: shop.admin || "",
@@ -235,6 +250,6 @@ function sendError(res, e) {
 }
 
 module.exports = {
-  redis, parse, masterOk, hashPw, checkPw, slugOf, newSlugOk, getShop, verifyShop, readCatalog, sendError, encText, decText, newCustCode, newShopNum, numKey, PLANS, planOf,
+  redis, parse, masterOk, hashPw, checkPw, slugOf, newSlugOk, getShop, verifyShop, resolveLogin, readCatalog, sendError, encText, decText, newCustCode, newShopNum, numKey, PLANS, planOf,
   KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad, codeNum,
 };
