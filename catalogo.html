@@ -166,6 +166,8 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .codes div { background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; min-width: 0; }
 .codes small { display: block; color: var(--muted); font-size: .75rem; }
 .codes b { font-family: var(--font-display); font-size: 1.3rem; overflow-wrap: anywhere; }
+.chk { display: flex; gap: .5rem; align-items: center; font-size: .9rem; margin: .4rem 0; }
+.chk input { width: auto; }
 .known { margin: 0; color: var(--muted); font-size: .82rem; }
 </style>
 <style id="shopTheme"></style></head>
@@ -192,6 +194,13 @@ input[aria-invalid="true"] { border-color: var(--danger); }
     <p class="known" id="known" hidden></p>
     <label class="f" for="ccode">¿Ya sos cliente? Código de cliente (opcional)<input type="text" id="ccode" autocomplete="off" autocapitalize="characters" placeholder="Ej: CLX-24523"></label>
     <p class="known" id="cstate" hidden></p>
+    <div id="altBox" hidden>
+      <label class="chk"><input type="checkbox" id="altOn"> Facturar a nombre de otra persona o empresa</label>
+      <div id="altFields" hidden>
+        <label class="f" for="altName">Nombre o razón social para la factura *<input type="text" id="altName" autocomplete="off"></label>
+        <label class="f" for="altRuc">RUC o C.I. para la factura *<input type="text" id="altRuc" autocomplete="off" placeholder="Ej: 1234567-8"></label>
+      </div>
+    </div>
     <div id="dataBox" style="display:contents">
     <h4 class="fh" id="fh">Datos para la factura</h4>
     <label class="f" for="cliente"><span id="lblName">Nombre o razón social *</span><input type="text" id="cliente" autocomplete="name" placeholder="Ej: María Gómez"></label>
@@ -330,7 +339,8 @@ function orderMessage(codes) {
   Object.keys(sel).forEach(function (k) { var p = byId(k); if (p) lines.push("• " + sel[k] + " x " + p.name + " — " + fmt(sel[k] * p.price)); });
   lines.push(""); lines.push("*Total: " + fmt(codes && codes.total != null ? codes.total : t.total) + "*"); lines.push("");
   if (bill && codeOk) {
-    lines.push("Cliente registrado, datos de factura en su ficha.");
+    if (altOn()) { lines.push("*Facturar a*"); lines.push("Nombre / razón social: " + (val("altName") || "—")); lines.push("RUC / C.I.: " + (val("altRuc") || "—")); }
+    else lines.push("Cliente registrado, datos de factura en su ficha.");
   } else if (bill) {
     lines.push("*Datos para la factura*");
     lines.push("Nombre / razón social: " + (val("cliente") || "—"));
@@ -343,10 +353,21 @@ function orderMessage(codes) {
   if (val("notas")) { lines.push(""); lines.push("Notas: " + val("notas")); }
   return lines.join("\n").replace(/\n+$/, "");
 }
+function altOn() { return !!(codeOk && document.getElementById("altOn").checked); }
 function billingOk() {
   var toast = document.getElementById("toast");
   toast.className = "toast";
-  if (D.billing === false || codeOk) return true;
+  if (D.billing === false) return true;
+  if (codeOk) {
+    if (!altOn()) return true;
+    var al = [["altName", "Escribí el nombre o razón social para la factura."], ["altRuc", "Escribí el RUC o C.I. para la factura."]];
+    for (var j = 0; j < al.length; j++) {
+      var e2 = document.getElementById(al[j][0]);
+      if (!e2.value.trim()) { e2.setAttribute("aria-invalid", "true"); e2.focus(); toast.textContent = al[j][1]; toast.className = "toast bad"; return false; }
+      e2.removeAttribute("aria-invalid");
+    }
+    return true;
+  }
   var need = [["cliente", "Escribí tu nombre o razón social para la factura."], ["ruc", "Escribí tu RUC o C.I. para la factura."]];
   for (var i = 0; i < need.length; i++) {
     var el = document.getElementById(need[i][0]);
@@ -371,6 +392,8 @@ var finalMsg = "", codeOk = "", codeTimer = null;
 function setCodeState(ok, text, bad) {
   codeOk = ok || "";
   document.getElementById("dataBox").style.display = ok ? "none" : "contents";
+  document.getElementById("altBox").hidden = !ok;
+  if (!ok) { document.getElementById("altOn").checked = false; document.getElementById("altFields").hidden = true; }
   var s = document.getElementById("cstate"); s.hidden = !text; s.textContent = text || ""; s.style.color = bad ? "#b3261e" : "";
   buildSheet();
 }
@@ -416,13 +439,13 @@ async function submitOrder() {
   if (!billingOk()) return;
   var btn = document.getElementById("submit"), toast = document.getElementById("toast"), plain = document.getElementById("plain");
   btn.disabled = true; btn.textContent = "Enviando…"; plain.hidden = true;
-  var customer = { name: val("cliente"), ruc: val("ruc"), tel: val("tel"), dir: val("dir"), mail: val("mail"), map: val("mapa") };
+  var customer = altOn() ? { name: val("altName"), ruc: val("altRuc") } : { name: val("cliente"), ruc: val("ruc"), tel: val("tel"), dir: val("dir"), mail: val("mail"), map: val("mapa") };
   try {
     var r = await fetch("/api/order", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ c: SLUG, items: Object.keys(sel).map(function (k) { return { id: +k, qty: sel[k] }; }), customer: customer, customerCode: codeOk, notes: val("notas"), device: deviceId() }) });
     var d = {}; try { d = await r.json(); } catch (e) {}
     if (!r.ok) throw new Error(d.error || "No se pudo registrar el pedido.");
-    lsSet("vl-c-" + SLUG, JSON.stringify(Object.assign({}, customer, { code: d.customerCode })));
+    lsSet("vl-c-" + SLUG, JSON.stringify(altOn() ? { code: d.customerCode } : Object.assign({}, customer, { code: d.customerCode })));
     document.getElementById("myOrders").hidden = D.portal === false;
     document.getElementById("myOrders").href = "/cliente?c=" + encodeURIComponent(SLUG);
     finalMsg = orderMessage({ order: d.orderCode, customer: d.customerCode, total: d.total });
@@ -446,6 +469,7 @@ document.addEventListener("change", function (e) {
 });
 document.addEventListener("input", function (e) {
   var t = e.target;
+  if (t.id === "altOn") { document.getElementById("altFields").hidden = !t.checked; buildSheet(); return; }
   if (t.id === "ccode") { clearTimeout(codeTimer); codeTimer = setTimeout(checkCode, 450); return; }
   if (t.closest && t.closest(".sheet")) { t.removeAttribute("aria-invalid"); buildSheet(); }
 });
