@@ -190,6 +190,9 @@ input[aria-invalid="true"] { border-color: var(--danger); }
     <div class="total"><span>Total</span><span id="sheetTotal"></span></div>
     <div id="formBox" style="display:contents">
     <p class="known" id="known" hidden></p>
+    <label class="f" for="ccode">¿Ya sos cliente? Código de cliente (opcional)<input type="text" id="ccode" autocomplete="off" autocapitalize="characters" placeholder="Ej: CLX-24523"></label>
+    <p class="known" id="cstate" hidden></p>
+    <div id="dataBox" style="display:contents">
     <h4 class="fh" id="fh">Datos para la factura</h4>
     <label class="f" for="cliente"><span id="lblName">Nombre o razón social *</span><input type="text" id="cliente" autocomplete="name" placeholder="Ej: María Gómez"></label>
     <div id="billBox" style="display:contents">
@@ -197,6 +200,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
       <label class="f" for="tel">Teléfono de contacto<input type="tel" id="tel" autocomplete="tel" placeholder="Ej: 0981 123 456"></label>
       <label class="f" for="dir">Dirección o ciudad<input type="text" id="dir" autocomplete="street-address" placeholder="Ej: Barrio Centro, Encarnación"></label>
       <label class="f" for="mail">Correo (opcional)<input type="text" id="mail" inputmode="email" autocomplete="email" placeholder="correo@ejemplo.com"></label>
+    </div>
     </div>
     <label class="f" for="mapa">Ubicación para el delivery (Google Maps, opcional)<input type="text" id="mapa" inputmode="url" autocomplete="off" placeholder="Pegá el enlace de Google Maps"></label>
     <button class="btn ghost" type="button" id="geoBtn" data-act="geo">📍 Usar mi ubicación actual</button>
@@ -325,7 +329,9 @@ function orderMessage(codes) {
   lines.push("");
   Object.keys(sel).forEach(function (k) { var p = byId(k); if (p) lines.push("• " + sel[k] + " x " + p.name + " — " + fmt(sel[k] * p.price)); });
   lines.push(""); lines.push("*Total: " + fmt(codes && codes.total != null ? codes.total : t.total) + "*"); lines.push("");
-  if (bill) {
+  if (bill && codeOk) {
+    lines.push("Cliente registrado, datos de factura en su ficha.");
+  } else if (bill) {
     lines.push("*Datos para la factura*");
     lines.push("Nombre / razón social: " + (val("cliente") || "—"));
     lines.push("RUC / C.I.: " + (val("ruc") || "—"));
@@ -340,7 +346,7 @@ function orderMessage(codes) {
 function billingOk() {
   var toast = document.getElementById("toast");
   toast.className = "toast";
-  if (D.billing === false) return true;
+  if (D.billing === false || codeOk) return true;
   var need = [["cliente", "Escribí tu nombre o razón social para la factura."], ["ruc", "Escribí tu RUC o C.I. para la factura."]];
   for (var i = 0; i < need.length; i++) {
     var el = document.getElementById(need[i][0]);
@@ -361,7 +367,24 @@ function buildSheet() {
 }
 
 /* ===== Cliente recordado y registro del pedido ===== */
-var finalMsg = "";
+var finalMsg = "", codeOk = "", codeTimer = null;
+function setCodeState(ok, text, bad) {
+  codeOk = ok || "";
+  document.getElementById("dataBox").style.display = ok ? "none" : "contents";
+  var s = document.getElementById("cstate"); s.hidden = !text; s.textContent = text || ""; s.style.color = bad ? "#b3261e" : "";
+  buildSheet();
+}
+async function checkCode() {
+  var v = val("ccode");
+  if (!/^(clx|c)-?\d+$/i.test(v)) { setCodeState("", v ? "El código tiene el formato CLX-24523." : "", !!v); return; }
+  try {
+    var r = await fetch("/api/order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ c: SLUG, check: v }) });
+    var d = {}; try { d = await r.json(); } catch (e) {}
+    if (val("ccode") !== v) return;
+    if (r.ok && d.ok) setCodeState(d.code, "✔ Cliente reconocido: " + d.name + ". No hace falta cargar tus datos.");
+    else setCodeState("", (d && d.error) || "No encontramos ese código.", true);
+  } catch (e) { setCodeState("", "No se pudo verificar el código. Completá tus datos.", true); }
+}
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function deviceId() { var d = lsGet("vl-dev"); if (!d) { d = Math.random().toString(36).slice(2) + Date.now().toString(36); lsSet("vl-dev", d); } return d; }
@@ -372,6 +395,7 @@ function prefill() {
     var el = document.getElementById(p[0]); if (el && !el.value && r[p[1]]) el.value = r[p[1]];
   });
   var k = document.getElementById("known");
+  if (r.code && !val("ccode")) { document.getElementById("ccode").value = r.code; checkCode(); }
   if (r.code) { k.hidden = false; k.innerHTML = "Tu código de cliente: " + esc(r.code) + (D.portal === false ? "" : ' · <a href="/cliente?c=' + encodeURIComponent(SLUG) + '">Ver mis pedidos</a>'); }
 }
 function geoHere() {
@@ -395,7 +419,7 @@ async function submitOrder() {
   var customer = { name: val("cliente"), ruc: val("ruc"), tel: val("tel"), dir: val("dir"), mail: val("mail"), map: val("mapa") };
   try {
     var r = await fetch("/api/order", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ c: SLUG, items: Object.keys(sel).map(function (k) { return { id: +k, qty: sel[k] }; }), customer: customer, notes: val("notas"), device: deviceId() }) });
+      body: JSON.stringify({ c: SLUG, items: Object.keys(sel).map(function (k) { return { id: +k, qty: sel[k] }; }), customer: customer, customerCode: codeOk, notes: val("notas"), device: deviceId() }) });
     var d = {}; try { d = await r.json(); } catch (e) {}
     if (!r.ok) throw new Error(d.error || "No se pudo registrar el pedido.");
     lsSet("vl-c-" + SLUG, JSON.stringify(Object.assign({}, customer, { code: d.customerCode })));
@@ -422,6 +446,7 @@ document.addEventListener("change", function (e) {
 });
 document.addEventListener("input", function (e) {
   var t = e.target;
+  if (t.id === "ccode") { clearTimeout(codeTimer); codeTimer = setTimeout(checkCode, 450); return; }
   if (t.closest && t.closest(".sheet")) { t.removeAttribute("aria-invalid"); buildSheet(); }
 });
 document.addEventListener("click", function (e) {

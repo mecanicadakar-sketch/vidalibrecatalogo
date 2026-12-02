@@ -88,3 +88,7 @@ Cada comercio tiene su propio catálogo, con su nombre, logo, color, textos y cl
 ## Códigos de artículo
 
 Cada producto muestra su código en el editor: **Artículo P-0001**, P-0002, etc. El código se asigna al crearlo y no se reutiliza aunque se borre el producto.
+
+## Clientes que ya compraron antes
+
+En el formulario del pedido hay un campo **Código de cliente** (ej. `CLX-24523`). Si el código existe, se ocultan los datos de facturación, se muestra "Cliente reconocido: Ma*** Gó***" (nombre enmascarado, sin mostrar datos personales) y el pedido se registra con los datos ya guardados en la ficha. Si el cliente ya compró desde el mismo celular, el código se carga solo. Un código inexistente se rechaza.
