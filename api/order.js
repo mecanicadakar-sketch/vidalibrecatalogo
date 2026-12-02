@@ -3,6 +3,8 @@
 const { redis, parse, getShop, newCustCode, slugOf, sendError, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad } = require("./_lib");
 
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+const codeOf = (s) => { const m = String(s || "").trim().match(/^(clx|c)-?(\d+)$/i); return m ? (m[1].toLowerCase() === "clx" ? "CLX-" + m[2] : pad("C", parseInt(m[2], 10))) : ""; };
+const mask = (s) => String(s || "").split(/\s+/).filter(Boolean).map((w) => w.slice(0, 2) + "***").join(" ");
 const norm = (s) => String(s || "").replace(/[^0-9a-z]/gi, "").toLowerCase();
 
 module.exports = async (req, res) => {
@@ -12,6 +14,15 @@ module.exports = async (req, res) => {
   try {
     const shop = await getShop(slug);
     if (!shop) return res.status(404).json({ error: "Este catálogo no existe." });
+
+    // Verificar un código de cliente (no devuelve datos, solo el nombre enmascarado).
+    if (body.check) {
+      const cc = codeOf(body.check);
+      const [raw] = cc ? await redis([["GET", custKey(slug, cc)]]) : [null];
+      const r = parse(raw);
+      if (!r) { await new Promise((x) => setTimeout(x, 600)); return res.status(404).json({ error: "No encontramos ese código de cliente." }); }
+      return res.status(200).json({ ok: true, code: cc, name: mask(r.name) });
+    }
 
     // Productos: el precio y el nombre salen de la base de datos, no del navegador.
     const want = new Map();
@@ -34,11 +45,16 @@ module.exports = async (req, res) => {
     // Cliente
     const c = body.customer && typeof body.customer === "object" ? body.customer : {};
     const cust = { name: clean(c.name, 80), ruc: clean(c.ruc, 30), tel: clean(c.tel, 30), dir: clean(c.dir, 160), mail: clean(c.mail, 80), map: /^https?:\/\//i.test(clean(c.map, 400)) ? clean(c.map, 400) : "" };
-    if (shop.billing !== false && (!cust.name || !cust.ruc)) return res.status(400).json({ error: "Completá tu nombre y tu RUC o C.I." });
+    const known = codeOf(body.customerCode);
+    let knownRec = null;
+    if (known) { const [raw] = await redis([["GET", custKey(slug, known)]]); knownRec = parse(raw); }
+    if (known && !knownRec) { await new Promise((x) => setTimeout(x, 600)); return res.status(400).json({ error: "El código de cliente no existe. Revisalo o completá tus datos." }); }
+    if (!knownRec && shop.billing !== false && (!cust.name || !cust.ruc)) return res.status(400).json({ error: "Completá tu nombre y tu RUC o C.I." });
     const key = norm(cust.ruc) ? "r" + norm(cust.ruc) : norm(cust.tel) ? "t" + norm(cust.tel) : norm(clean(body.device, 40)) ? "d" + norm(clean(body.device, 40)) : "";
 
     let rec = null, code = null;
-    if (key) {
+    if (knownRec) { rec = knownRec; code = known; }
+    else if (key) {
       const [found] = await redis([["GET", custIdx(slug, key)]]);
       if (found) { code = found; const [raw] = await redis([["GET", custKey(slug, code)]]); rec = parse(raw); }
     }
@@ -54,7 +70,7 @@ module.exports = async (req, res) => {
     rec.dir = rec.dir || cust.dir || "";
     rec.mail = rec.mail || cust.mail || "";
     rec.map = rec.map || cust.map || "";
-    rec.orders = (rec.orders || 0) + 1; rec.last = now; rec.idx = key;
+    rec.orders = (rec.orders || 0) + 1; rec.last = now; if (!knownRec) rec.idx = key;
 
     const [on] = await redis([["INCR", seqKey(slug, "ord")]]);
     const orderCode = pad("P", on);
@@ -62,7 +78,7 @@ module.exports = async (req, res) => {
       billing: { name: cust.name || rec.name, ruc: cust.ruc || rec.ruc, tel: cust.tel || rec.tel, dir: cust.dir || rec.dir, mail: cust.mail || rec.mail, map: cust.map || rec.map } };
     const cmds = [["SET", custKey(slug, code), JSON.stringify(rec)], ["SADD", custsSet(slug), code],
       ["SET", ordKey(slug, orderCode), JSON.stringify(order)], ["SADD", ordersSet(slug), orderCode]];
-    if (key) cmds.push(["SET", custIdx(slug, key), code]);
+    if (key && !knownRec) cmds.push(["SET", custIdx(slug, key), code]);
     await redis(cmds);
     return res.status(200).json({ orderCode, customerCode: code, total });
   } catch (e) {
