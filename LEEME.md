@@ -20,14 +20,14 @@ Cada comercio tiene su propio catálogo, con su nombre, logo, color, textos y cl
 
 ## Número de comercio
 - Al crear un comercio en `/super`, la app le asigna un **número de comercio** al azar, con formato `CMX-35847`, que no se repite y no cambia. Aparece en la lista de `/super`, en los datos para entregar al gerente y en el panel del gerente (debajo de "Administrador"). Los comercios anteriores reciben su número la primera vez que abrís `/super`.
-- El número sirve para identificar al comercio (por ejemplo, al cobrar o dar soporte). El **identificador** sigue siendo lo que se usa para entrar a `/admin` y en el enlace del catálogo.
+- El número sirve para identificar al comercio (por ejemplo, al cobrar o dar soporte). El gerente **entra a `/admin` con ese número de comercio** (CMX-xxxxx) y su clave; el identificador solo forma el enlace del catálogo. Los comercios viejos que aún no tienen número pueden entrar una vez con su identificador y se les asigna uno.
 
 ## Cómo se da de alta un comercio
 1. En `/super`, escribí el nombre del negocio. El identificador se completa solo (podés cambiarlo).
 2. Dejá la clave que sugiere la app o escribí otra, y tocá **Crear comercio**.
-3. Aparecen los datos para entregar al gerente: enlace del catálogo, enlace del panel, identificador y clave. Tocá **Copiar datos** y mandáselos. Después, en la lista de comercios, el botón **Ver clave** vuelve a mostrar esos datos con la clave inicial. Si el gerente cambia su propia clave, deja de verse (usá **Cambiar clave** para generar otra). Si cambiás `MASTER_PASSWORD`, tampoco se podrán ver las claves guardadas hasta ese momento.
+3. Aparecen los datos para entregar al gerente: enlace del catálogo, enlace del panel, número de comercio (usuario) y clave. Tocá **Copiar datos** y mandáselos. Después, en la lista de comercios, el botón **Ver clave** vuelve a mostrar esos datos con la clave inicial. Si el gerente cambia su propia clave, deja de verse (usá **Cambiar clave** para generar otra). Si cambiás `MASTER_PASSWORD`, tampoco se podrán ver las claves guardadas hasta ese momento.
    Debajo hay un botón **Enviar datos de la empresa por WhatsApp**: abre WhatsApp con el mensaje armado (número de comercio, enlaces, identificador y clave) y el número del gerente ya cargado (el que pusiste al crear el comercio; podés cambiarlo ahí mismo). En la lista de comercios, cada uno tiene su botón **Enviar datos de la empresa**.
-4. El gerente entra a `/admin` con su identificador y clave. Lo primero que tiene que cargar es el **WhatsApp que recibe los pedidos** (si no se lo cargó al crear el comercio), y después personaliza todo y toca **Guardar y publicar**.
+4. El gerente entra a `/admin` con su N.º de comercio y clave. Lo primero que tiene que cargar es el **WhatsApp que recibe los pedidos** (si no se lo cargó al crear el comercio), y después personaliza todo y toca **Guardar y publicar**.
 
 ## Códigos de pedido y de cliente
 - Cuando un cliente toca **Enviar pedido**, la app guarda el pedido y le asigna un **código de pedido** (`P-0001`, `P-0002`, …) y un **código de cliente** (`CLX-24523`, `CLX-80317`, …). Los pedidos se numeran en orden, por comercio. Los códigos de cliente son al azar, con formato `CLX-24523`, y no se repiten dentro del comercio. Cada cliente recibe su código **una sola vez** y lo conserva en todos sus pedidos. Los clientes que ya tenían código (C-0001, C-482715, etc.) lo conservan y siguen entrando igual.
@@ -84,3 +84,7 @@ Cada comercio tiene su propio catálogo, con su nombre, logo, color, textos y cl
 - **"No se pudo acceder a la base de datos":** abrí la pestaña **Logs** de Vercel, buscá la línea "Error de almacenamiento" y pasame el texto.
 - **"Falta configurar MASTER_PASSWORD":** revisá el paso 4 y repetí el paso 5.
 - **Dominio propio** (por ejemplo `catalogo.tudominio.com`): se agrega en **Settings → Domains**.
+
+## Códigos de artículo
+
+Cada producto muestra su código en el editor: **Artículo P-0001**, P-0002, etc. El código se asigna al crearlo y no se reutiliza aunque se borre el producto.
