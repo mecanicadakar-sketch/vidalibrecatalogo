@@ -95,7 +95,8 @@ function digits(s) { return String(s == null ? "" : s).replace(/\D/g, ""); }
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 function okImg(s) { return typeof s === "string" && (s.indexOf("data:image/") === 0 || s.indexOf("/api/img?") === 0); }
 function byId(id) { return cfg.products.filter(function (p) { return String(p.id) === String(id); })[0]; }
-function nextId() { return cfg.products.reduce(function (m, p) { return Math.max(m, p.id); }, 0) + 1; }
+function nextId() { var m = Math.max(cfg.seq || 0, cfg.products.reduce(function (m, p) { return Math.max(m, p.id); }, 0)) + 1; cfg.seq = m; return m; }
+function pcode(id) { return 'P-' + ('0000' + id).slice(-4); }
 function catalogUrl() { return location.origin + "/c/" + slug; }
 
 async function api(path, opts) {
@@ -107,7 +108,7 @@ async function api(path, opts) {
 function takeCatalog(d) {
   cfg = {
     name: d.name || "", color: d.color || "#0f7a52", admin: digits(d.admin), logo: d.logo || "", logoData: "", removeLogo: false,
-    subtitle: d.subtitle || "Catálogo", welcome: d.welcome || "", currency: d.currency || "Gs.", orderTitle: d.orderTitle || "Nuevo pedido", billing: d.billing !== false, newPassword: "", planName: d.planName || "", num: d.num || "", max: d.maxProducts || 1000, maxImgs: d.maxImgs || 3, portal: d.portal !== false,
+    subtitle: d.subtitle || "Catálogo", welcome: d.welcome || "", currency: d.currency || "Gs.", orderTitle: d.orderTitle || "Nuevo pedido", billing: d.billing !== false, newPassword: "", planName: d.planName || "", num: d.num || "", seq: d.seq || 0, max: d.maxProducts || 1000, maxImgs: d.maxImgs || 3, portal: d.portal !== false,
     products: (d.products || []).map(function (p) {
       return { id: p.id, name: p.name || "", desc: p.desc || "", price: p.price || 0, old: p.old || 0, offer: p.offer || "", imgs: (p.imgs || []).filter(okImg).slice(0, d.maxImgs || 3) };
     })
@@ -115,10 +116,10 @@ function takeCatalog(d) {
 }
 async function enter(shopSlug, password) {
   loginErr = "";
-  shopSlug = String(shopSlug || "").toLowerCase().trim(); lastSlug = shopSlug;
+  shopSlug = String(shopSlug || "").trim(); lastSlug = shopSlug;
   try {
-    await api("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: shopSlug, password: password }) });
-    slug = shopSlug; pw = password; try { sessionStorage.setItem(PW_KEY, pw); sessionStorage.setItem(SLUG_KEY, slug); localStorage.setItem(SLUG_KEY, slug); } catch (e) {}
+    var lg = await api("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: shopSlug, password: password }) });
+    slug = lg.slug; lastSlug = lg.num || shopSlug; pw = password; try { sessionStorage.setItem(PW_KEY, pw); sessionStorage.setItem(SLUG_KEY, lg.num || shopSlug); localStorage.setItem(SLUG_KEY, lg.num || shopSlug); } catch (e) {}
     loading = true; render();
     takeCatalog(await api("/api/catalog?c=" + encodeURIComponent(slug), { cache: "no-store" }));
     sendMsg = "¡Hola! Te comparto el catálogo de " + cfg.name + ". Elegí tus productos, completá tus datos y enviame el pedido.";
@@ -135,10 +136,10 @@ function brandHtml(sub) {
   var mark = logo ? '<img src="' + esc(logo) + '" alt="">' : '<span class="mono" aria-hidden="true">' + esc(((cfg && cfg.name) || "P").charAt(0).toUpperCase()) + "</span>";
   return '<div class="brand">' + mark + "<div><b>" + esc((cfg && cfg.name) || "Panel del comercio") + "</b><small>" + sub + "</small></div></div>";
 }
-function savedSlug() { if (lastSlug) return lastSlug; var s = new URLSearchParams(location.search).get("c") || ""; if (s) return s; try { return localStorage.getItem(SLUG_KEY) || ""; } catch (e) { return ""; } }
+function savedSlug() { if (lastSlug) return lastSlug; try { return localStorage.getItem(SLUG_KEY) || ""; } catch (e) { return ""; } }
 function loginHtml() {
   return '<section class="card login"><div class="brand"><div><b>Panel del comercio</b><small>Ingresá con los datos que te dieron</small></div></div><h2>Ingresar</h2>' +
-    '<label class="f" for="slug">Identificador del negocio<input type="text" id="slug" autocapitalize="none" autocomplete="username" value="' + esc(savedSlug()) + '" placeholder="ej: vidalibre"></label>' +
+    '<label class="f" for="slug">N.º de comercio<input type="text" id="slug" autocapitalize="characters" autocomplete="username" value="' + esc(savedSlug()) + '" placeholder="ej: CMX-48213"></label>' +
     '<label class="f" for="pw">Clave<input type="password" id="pw" autocomplete="current-password"></label>' +
     '<p class="status bad" role="status">' + esc(loginErr) + "</p>" +
     '<button class="btn" type="button" data-act="login">Entrar</button></section>';
@@ -151,7 +152,7 @@ function editorCard(p, i, n) {
   var del = confirmId === p.id
     ? '<button type="button" class="btn danger small" data-act="del" data-pid="' + p.id + '">Sí, eliminar este producto</button>'
     : '<button type="button" class="btn ghost danger small" data-act="del" data-pid="' + p.id + '">Eliminar producto</button>';
-  return '<article class="card"><div class="edhead"><h2>Producto ' + (i + 1) + '</h2><div class="mv"><button type="button" data-act="up" data-pid="' + p.id + '" aria-label="Subir"' + (i === 0 ? " disabled" : "") + '>↑</button><button type="button" data-act="down" data-pid="' + p.id + '" aria-label="Bajar"' + (i === n - 1 ? " disabled" : "") + ">↓</button></div></div>" +
+  return '<article class="card"><div class="edhead"><h2>Artículo ' + pcode(p.id) + '</h2><div class="mv"><button type="button" data-act="up" data-pid="' + p.id + '" aria-label="Subir"' + (i === 0 ? " disabled" : "") + '>↑</button><button type="button" data-act="down" data-pid="' + p.id + '" aria-label="Bajar"' + (i === n - 1 ? " disabled" : "") + ">↓</button></div></div>" +
     '<label class="f" for="n' + p.id + '">Título del producto<input type="text" id="n' + p.id + '" data-field="name" data-pid="' + p.id + '" value="' + esc(p.name) + '"></label>' +
     '<label class="f" for="d' + p.id + '">Descripción<textarea id="d' + p.id + '" rows="3" data-field="desc" data-pid="' + p.id + '">' + esc(p.desc) + "</textarea></label>" +
     '<div class="two"><label class="f" for="p' + p.id + '">Precio (Gs.)<input type="text" inputmode="numeric" id="p' + p.id + '" data-field="price" data-pid="' + p.id + '" value="' + (p.price || "") + '" placeholder="150000"></label>' +
