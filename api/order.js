@@ -1,6 +1,6 @@
 // POST /api/order {c, items:[{id,qty}], customer:{name,ruc,tel,dir,mail}, notes, device}
 // Registra el pedido y al cliente, y devuelve el código de pedido (P-0001) y el de cliente (C-0001).
-const { redis, parse, getShop, newCustCode, slugOf, sendError, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad } = require("./_lib");
+const { redis, parse, getShop, newCustCode, resolveSlug, sendError, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad } = require("./_lib");
 
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 const codeOf = (s) => { const m = String(s || "").trim().match(/^(clx|c)-?(\d+)$/i); return m ? (m[1].toLowerCase() === "clx" ? "CLX-" + m[2] : pad("C", parseInt(m[2], 10))) : ""; };
@@ -10,7 +10,7 @@ const norm = (s) => String(s || "").replace(/[^0-9a-z]/gi, "").toLowerCase();
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "Método no permitido." });
   const body = req.body && typeof req.body === "object" ? req.body : {};
-  const slug = slugOf(body.c);
+  const slug = await resolveSlug(body.c);
   try {
     const shop = await getShop(slug);
     if (!shop) return res.status(404).json({ error: "Este catálogo no existe." });

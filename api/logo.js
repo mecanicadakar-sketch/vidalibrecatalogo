@@ -1,8 +1,8 @@
 // GET /api/logo?c=negocio&v=123: entrega el logo de un negocio.
-const { redis, logoKey, slugOf, sendError } = require("./_lib");
+const { redis, logoKey, resolveSlug, sendError } = require("./_lib");
 
 module.exports = async (req, res) => {
-  const slug = slugOf((req.query || {}).c);
+  const slug = await resolveSlug((req.query || {}).c);
   if (!slug) return res.status(400).send("Solicitud inválida");
   try {
     const [data] = await redis([["GET", logoKey(slug)]]);

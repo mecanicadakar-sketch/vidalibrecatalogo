@@ -1,9 +1,9 @@
 // GET /api/img?c=negocio&id=1&i=0&v=123: entrega una foto de producto.
-const { redis, parse, prodKey, slugOf, sendError } = require("./_lib");
+const { redis, parse, prodKey, resolveSlug, sendError } = require("./_lib");
 
 module.exports = async (req, res) => {
   const q = req.query || {};
-  const slug = slugOf(q.c), id = parseInt(q.id, 10), i = parseInt(q.i, 10);
+  const slug = await resolveSlug(q.c), id = parseInt(q.id, 10), i = parseInt(q.i, 10);
   if (!slug || !(id > 0) || !(i >= 0 && i < 5)) return res.status(400).send("Solicitud inválida");
   try {
     const [raw] = await redis([["GET", prodKey(slug, id)]]);

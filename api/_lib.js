@@ -140,6 +140,15 @@ function decText(blob) {
 const RESERVED = new Set(["admin", "super", "api", "c", "www", "static", "assets"]);
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,30}$/;
 const slugOf = (s) => { s = String(s || "").toLowerCase().trim(); return SLUG_RE.test(s) ? s : ""; };
+const aliasKey = (s) => "vl:alias:" + s;
+// El enlace público (/c/<enlace>) puede ser un alias del identificador interno: así los enlaces viejos siguen andando.
+async function resolveSlug(c) {
+  const s = slugOf(c);
+  if (!s) return "";
+  const [a] = await redis([["GET", aliasKey(s)]]);
+  return a ? String(a) : s;
+}
+const slugify = (name) => String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 28);
 const newSlugOk = (s) => SLUG_RE.test(s) && !RESERVED.has(s) && !/^(cmx|clx)-\d+$/.test(s);
 
 // Planes de la app. Los negocios sin plan guardado (anteriores) quedan con el plan Empresario.
@@ -231,6 +240,7 @@ async function readCatalog(slug, shop) {
     name: shop.name || slug,
     color: shop.color || "#0f7a52",
     admin: shop.admin || "",
+    link: shop.link || slug,
     ruc: shop.ruc || "", dir: shop.dir || "", tel: shop.tel || "",
     logo: shop.hasLogo ? "/api/logo?c=" + slug + "&v=" + (shop.lv || 0) : "",
     subtitle: shop.subtitle || "Catálogo",
@@ -251,6 +261,6 @@ function sendError(res, e) {
 }
 
 module.exports = {
-  redis, parse, masterOk, hashPw, checkPw, slugOf, newSlugOk, getShop, verifyShop, resolveLogin, readCatalog, sendError, encText, decText, newCustCode, newShopNum, numKey, PLANS, planOf,
+  redis, parse, masterOk, hashPw, checkPw, slugOf, newSlugOk, getShop, verifyShop, resolveLogin, resolveSlug, slugify, aliasKey, readCatalog, sendError, encText, decText, newCustCode, newShopNum, numKey, PLANS, planOf,
   KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad, codeNum,
 };

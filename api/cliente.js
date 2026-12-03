@@ -1,10 +1,10 @@
 // POST /api/cliente {c, code, pin}: el cliente ve sus pedidos con su código y su clave de cliente.
-const { redis, parse, getShop, checkPw, PLANS, planOf, slugOf, sendError, custKey, ordKey, ordersSet, pad, codeNum } = require("./_lib");
+const { redis, parse, getShop, checkPw, PLANS, planOf, resolveSlug, sendError, custKey, ordKey, ordersSet, pad, codeNum } = require("./_lib");
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "Método no permitido." });
   const b = req.body && typeof req.body === "object" ? req.body : {};
-  const slug = slugOf(b.c);
+  const slug = await resolveSlug(b.c);
   const fail = async (msg) => { await new Promise((r) => setTimeout(r, 700)); return res.status(401).json({ error: msg || "Código o clave incorrectos." }); };
   try {
     const idRaw = String(b.code || "").trim();

@@ -1,6 +1,6 @@
 // POST /api/save {slug, password, settings:{name,color,admin,logo,removeLogo,newPassword}, products:[...]}
 // Cada foto llega como data:image/... (nueva) o como /api/img?c=..&id=..&i=.. (ya guardada).
-const { redis, parse, verifyShop, PLANS, planOf, hashPw, readCatalog, sendError, slugOf, shopKey, logoKey, metaKey, prodKey } = require("./_lib");
+const { redis, parse, verifyShop, getShop, slugify, newSlugOk, aliasKey, PLANS, planOf, hashPw, readCatalog, sendError, slugOf, shopKey, logoKey, metaKey, prodKey } = require("./_lib");
 
 const str = (s, n) => String(s == null ? "" : s).slice(0, n);
 const num = (v) => Math.max(0, Math.min(999999999, parseInt(v, 10) || 0));
@@ -24,6 +24,22 @@ module.exports = async (req, res) => {
     const name = str(s.name, 60).trim();
     if (name.length < 2) return res.status(400).json({ error: "Escribí el nombre del negocio." });
     next.name = name;
+    // El enlace del catálogo sigue al nombre del comercio. Los enlaces anteriores siguen funcionando (alias).
+    const aliasCmds = [];
+    if (!shop.link || shop.name !== name) {
+      const base = slugify(name), cur = shop.link || slug;
+      if (base.length >= 2 && newSlugOk(base) && base !== cur) {
+        let pick = "";
+        for (let k = 1; k <= 20 && !pick; k++) {
+          const cand = k === 1 ? base : base + "-" + k;
+          if (cand === cur) { pick = cur; break; }
+          if (!newSlugOk(cand)) continue;
+          const [al] = await redis([["GET", aliasKey(cand)]]);
+          if (!al && !(await getShop(cand))) pick = cand;
+        }
+        if (pick && pick !== cur) { aliasCmds.push(["SET", aliasKey(pick), slug]); next.link = pick; next.aliases = (shop.aliases || []).concat(pick); }
+      } else if (!shop.link) next.link = cur;
+    }
     next.color = /^#[0-9a-fA-F]{6}$/.test(s.color || "") ? s.color.toLowerCase() : shop.color || "#0f7a52";
     const admin = String(s.admin || "").replace(/\D/g, "");
     if (admin.length < 9 || admin.length > 15) return res.status(400).json({ error: "Revisá el WhatsApp: usá el código de país, por ejemplo 595981123456." });
@@ -87,7 +103,7 @@ module.exports = async (req, res) => {
     if (removed.length) await redis([["DEL", ...removed.map((id) => prodKey(slug, id))]]);
     cmds.push(["SET", metaKey(slug), JSON.stringify({ order, v, seq: Math.max(nextId - 1, ...order) })]);
     cmds.push(["SET", shopKey(slug), JSON.stringify(next)]);
-    await redis(cmds);
+    await redis(cmds.concat(aliasCmds));
     return res.status(200).json(await readCatalog(slug, next));
   } catch (e) {
     return sendError(res, e);
