@@ -146,7 +146,8 @@ function loginHtml() {
     '<label class="f" for="slug">N.º de comercio<input type="text" id="slug" autocapitalize="characters" autocomplete="username" value="' + esc(savedSlug()) + '" placeholder="ej: CMX-48213"></label>' +
     '<label class="f" for="pw">Clave<input type="password" id="pw" autocomplete="current-password"></label>' +
     '<p class="status bad" role="status">' + esc(loginErr) + "</p>" +
-    '<button class="btn" type="button" data-act="login">Entrar</button></section>';
+    '<button class="btn" type="button" data-act="login">Entrar</button>' +
+    '<a class="btn ghost" href="/" style="text-align:center;text-decoration:none">← Volver al inicio</a></section>';
 }
 function editorCard(p, i, n) {
   var thumbs = p.imgs.map(function (s, k) {
@@ -317,7 +318,7 @@ function ordersHtml(which) {
   return h + "</section>" + (ord.loading ? "" : '<div id="res" style="display:flex;flex-direction:column;gap:14px">' + (which === "ord" ? ordList() : custList()) + "</div>");
 }
 function appHtml() {
-  return '<div class="top">' + brandHtml("Administrador" + (cfg && cfg.num ? " · " + esc(cfg.num) : "")) + '<button class="btn ghost small" type="button" data-act="logout">Salir</button></div>' +
+  return '<div class="top">' + brandHtml(cfg && cfg.num ? "Código Empresa: " + esc(cfg.num) : "Administrador") + '<button class="btn ghost small" type="button" data-act="logout">Salir</button></div>' +
     '<div class="tabs"><button type="button" data-act="tab-cat" class="' + (tab === "cat" ? "cur" : "") + '">Catálogo</button><button type="button" data-act="tab-ord" class="' + (tab === "ord" ? "cur" : "") + '">Pedidos</button><button type="button" data-act="tab-cust" class="' + (tab === "cust" ? "cur" : "") + '">Clientes</button><button type="button" data-act="tab-fac" class="' + (tab === "fac" ? "cur" : "") + '">Facturar</button></div>' +
     (tab === "cat" ? catHtml() : tab === "fac" ? facHtml() : ordersHtml(tab));
 }
