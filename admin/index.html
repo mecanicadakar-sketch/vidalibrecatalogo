@@ -93,7 +93,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 var app = document.getElementById("app");
 var PW_KEY = "vl-admin-pw", SLUG_KEY = "vl-admin-slug";
 var tab = "cat", ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {}, pins: {}, created: null }, openOrder = "", q = "", lastSlug = "", slug = "", pw = "", cfg = null, dirty = false, busy = false, msg = "", msgKind = "", confirmId = null, loginErr = "", loading = false, rcpt = "";
-var sendMsg = "";
+var sendMsg = "", sendEdited = false;
+function defaultMsg() { return "¡Hola! Te comparto el catálogo de " + (cfg ? cfg.name : "") + ". Elegí tus productos, completá tus datos y enviame el pedido."; }
+function syncMsg() { if (sendEdited) return; sendMsg = defaultMsg(); var t = document.getElementById("smsg"); if (t) t.value = sendMsg; updateSend(); }
 
 function digits(s) { return String(s == null ? "" : s).replace(/\D/g, ""); }
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -126,7 +128,7 @@ async function enter(shopSlug, password) {
     slug = lg.slug; lastSlug = lg.num || shopSlug; pw = password; try { sessionStorage.setItem(PW_KEY, pw); sessionStorage.setItem(SLUG_KEY, lg.num || shopSlug); localStorage.setItem(SLUG_KEY, lg.num || shopSlug); } catch (e) {}
     loading = true; render();
     takeCatalog(await api("/api/catalog?c=" + encodeURIComponent(slug), { cache: "no-store" }));
-    sendMsg = "¡Hola! Te comparto el catálogo de " + cfg.name + ". Elegí tus productos, completá tus datos y enviame el pedido.";
+    sendEdited = false; sendMsg = defaultMsg();
     loading = false; dirty = false; msg = ""; msgKind = ""; render();
     if (!ord.loaded) loadOrders();
   } catch (e) {
@@ -552,7 +554,7 @@ app.addEventListener("input", function (e) {
     var h = document.getElementById("adminHint"); if (h) h.textContent = "Los pedidos llegan a +" + digits(t.value) + ". Usá el código de país, por ejemplo 595.";
   } else if (c === "billing") { cfg.billing = t.checked; markDirty(); }
   else if (c === "name" || c === "color" || c === "subtitle" || c === "welcome" || c === "currency" || c === "orderTitle" || c === "newPassword" || c === "ruc" || c === "dir" || c === "tel") {
-    cfg[c] = t.value; markDirty();
+    cfg[c] = t.value; markDirty(); if (c === "name") syncMsg();
   } else if (c === "cpick") {
     var cu = ord.customers.filter(function (x) { return x.code === t.value; })[0];
     if (cu) {
@@ -560,7 +562,7 @@ app.addEventListener("input", function (e) {
       var ss = document.getElementById("sstatus"); if (ss) { ss.textContent = "Se cargó el número de " + (cu.name || cu.code) + "."; ss.className = "status ok"; }
     }
   } else if (c === "rcpt") { rcpt = t.value; updateSend(); }
-  else if (c === "sendMsg") { sendMsg = t.value; updateSend(); }
+  else if (c === "sendMsg") { sendMsg = t.value; sendEdited = true; updateSend(); }
 });
 app.addEventListener("change", function (e) {
   var t = e.target;
