@@ -44,6 +44,10 @@ select { font: 400 1rem var(--font-body); color: var(--fg); background: var(--bg
 .tabs { display: flex; gap: 6px; }
 .tabs button { flex: 1; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 10px; padding: 8px; font: 600 .85rem var(--font-body); cursor: pointer; min-height: 42px; }
 .tabs button.cur { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.tk { background: #fff; color: #111; border: 1px dashed #888; border-radius: 8px; padding: 14px; font: .85rem/1.5 ui-monospace, Menlo, Consolas, monospace; display: flex; flex-direction: column; gap: 4px; }
+.tk hr { border: 0; border-top: 1px dashed #888; margin: 6px 0; width: 100%; }
+.tkc { text-align: center; }
+.tkr { display: flex; justify-content: space-between; gap: 8px; }
 .pill { display: inline-block; border-radius: 99px; padding: 2px 10px; font-size: .75rem; font-weight: 600; background: var(--accent-soft); }
 .lines { margin: 0; padding-left: 18px; font-size: .88rem; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: .88rem; }
@@ -108,7 +112,7 @@ async function api(path, opts) {
 function takeCatalog(d) {
   cfg = {
     name: d.name || "", color: d.color || "#0f7a52", admin: digits(d.admin), logo: d.logo || "", logoData: "", removeLogo: false,
-    subtitle: d.subtitle || "Catálogo", welcome: d.welcome || "", currency: d.currency || "Gs.", orderTitle: d.orderTitle || "Nuevo pedido", billing: d.billing !== false, newPassword: "", planName: d.planName || "", num: d.num || "", seq: d.seq || 0, max: d.maxProducts || 1000, maxImgs: d.maxImgs || 3, portal: d.portal !== false,
+    subtitle: d.subtitle || "Catálogo", welcome: d.welcome || "", currency: d.currency || "Gs.", orderTitle: d.orderTitle || "Nuevo pedido", billing: d.billing !== false, newPassword: "", planName: d.planName || "", num: d.num || "", seq: d.seq || 0, ruc: d.ruc || "", dir: d.dir || "", tel: d.tel || "", max: d.maxProducts || 1000, maxImgs: d.maxImgs || 3, portal: d.portal !== false,
     products: (d.products || []).map(function (p) {
       return { id: p.id, name: p.name || "", desc: p.desc || "", price: p.price || 0, old: p.old || 0, offer: p.offer || "", imgs: (p.imgs || []).filter(okImg).slice(0, d.maxImgs || 3) };
     })
@@ -180,8 +184,90 @@ function ordList() {
       "<div><b>" + esc(o.cust) + "</b> · " + esc(b.name || "") + "</div>" +
       "<div><b>" + fmtMoney(o.total) + "</b> · " + n + (n === 1 ? " unidad" : " unidades") + "</div>" +
       '<label class="f" for="st' + esc(o.code) + '">Estado<select id="st' + esc(o.code) + '" data-ostatus="' + esc(o.code) + '">' + STATUS.map(function (s) { return '<option value="' + s[0] + '"' + (o.status === s[0] ? " selected" : "") + ">" + s[1] + "</option>"; }).join("") + "</select></label>" +
-      detail + '<button class="btn ghost small" type="button" data-act="toggle" data-code="' + esc(o.code) + '">' + (open ? "Ocultar detalle" : "Ver detalle") + "</button></article>";
+      (o.invoice ? '<div><span class="pill">Facturado ' + esc(o.invoice.no) + "</span></div>" : "") +
+      detail + '<div class="row"><button class="btn ghost small" type="button" data-act="toggle" data-code="' + esc(o.code) + '">' + (open ? "Ocultar detalle" : "Ver detalle") + '</button><button class="btn small" type="button" data-act="facturar" data-code="' + esc(o.code) + '" data-cust="' + esc(o.cust) + '">' + (o.invoice ? "Ver ticket" : "Facturar") + "</button></div></article>";
   }).join("");
+}
+var fac = { cust: "", ord: "", data: null, err: "", busy: false, name: "", ruc: "", tel: "", pay: "Efectivo", note: "" };
+function facMoney(n) { return fmtMoney(n); }
+function ticketRows() {
+  var d = fac.data; return d ? (d.order.items || []) : [];
+}
+function ticketHtml() {
+  var d = fac.data; if (!d) return "";
+  var bz = d.biz, o = d.order;
+  var h = '<div class="tk"><div class="tkc"><b>' + esc(bz.name) + "</b>" + (bz.ruc ? "<br>RUC: " + esc(bz.ruc) : "") + (bz.dir ? "<br>" + esc(bz.dir) : "") + (bz.tel ? "<br>Tel: " + esc(bz.tel) : "") + "</div><hr>" +
+    '<div class="tkc"><b>TICKET ' + esc(d.invoice.no) + "</b><br>Pedido " + esc(o.code) + " · " + esc(fmtDate(d.invoice.at)) + "</div><hr>" +
+    "<div>Cliente: <b>" + esc(fac.name || "—") + "</b><br>RUC / C.I.: " + esc(fac.ruc || "—") + (fac.tel ? "<br>Tel: " + esc(fac.tel) : "") + "<br>Cód. cliente: " + esc(d.customer.code) + "</div><hr>" +
+    ticketRows().map(function (i) { return '<div class="tkr"><span>' + i.qty + " x " + esc(i.name) + "</span><span>" + facMoney(i.price * i.qty) + "</span></div>"; }).join("") +
+    '<hr><div class="tkr"><b>TOTAL</b><b>' + facMoney(o.total) + "</b></div>" +
+    (fac.pay ? "<div>Forma de pago: " + esc(fac.pay) + "</div>" : "") + (fac.note ? "<div>" + esc(fac.note) + "</div>" : "") +
+    '<hr><div class="tkc">¡Gracias por tu compra!</div></div>';
+  return h;
+}
+function ticketText() {
+  var d = fac.data, bz = d.biz, o = d.order, L = [];
+  L.push("*" + bz.name + "*"); if (bz.ruc) L.push("RUC: " + bz.ruc); if (bz.dir) L.push(bz.dir); if (bz.tel) L.push("Tel: " + bz.tel);
+  L.push("------------------------"); L.push("*TICKET " + d.invoice.no + "*"); L.push("Pedido " + o.code + " · " + fmtDate(d.invoice.at));
+  L.push("------------------------"); L.push("Cliente: " + (fac.name || "—")); L.push("RUC / C.I.: " + (fac.ruc || "—")); L.push("Cód. cliente: " + d.customer.code);
+  L.push("------------------------");
+  ticketRows().forEach(function (i) { L.push(i.qty + " x " + i.name + " — " + facMoney(i.price * i.qty)); });
+  L.push("------------------------"); L.push("*TOTAL: " + facMoney(o.total) + "*");
+  if (fac.pay) L.push("Forma de pago: " + fac.pay); if (fac.note) L.push(fac.note);
+  L.push(""); L.push("¡Gracias por tu compra!");
+  return L.join("\n");
+}
+function facHtml() {
+  var h = '<section class="card"><h2>Facturar</h2><p class="note">Escribí el código del cliente y el del pedido (o tocá <b>Facturar</b> en un pedido) para armar el ticket.</p>' +
+    '<label class="f" for="fcust">Código de cliente<input type="text" id="fcust" autocomplete="off" autocapitalize="characters" value="' + esc(fac.cust) + '" placeholder="Ej: CLX-24523"></label>' +
+    '<label class="f" for="ford">Código de pedido<input type="text" id="ford" autocomplete="off" autocapitalize="characters" value="' + esc(fac.ord) + '" placeholder="Ej: P-0001"></label>' +
+    '<button class="btn small" type="button" data-act="fload">' + (fac.busy ? "Cargando…" : "Cargar pedido") + "</button>" +
+    (fac.err ? '<p class="status bad" role="status">' + esc(fac.err) + "</p>" : "") + "</section>";
+  if (fac.data) {
+    var fld = function (id, label, key, type) { return '<label class="f" for="' + id + '">' + label + '<input type="' + (type || "text") + '" id="' + id + '" data-fac="' + key + '" autocomplete="off" value="' + esc(fac[key]) + '"></label>'; };
+    h += '<section class="card"><h2>Datos del ticket</h2>' + (!cfg.ruc && !cfg.dir && !cfg.tel ? '<p class="status warn" role="status">Cargá el RUC, dirección y teléfono de tu empresa en la pestaña Catálogo (Datos de la empresa para el ticket) para que salgan en el ticket.</p>' : "") +
+      fld("facName", "Facturar a (nombre o razón social)", "name") + fld("facRuc", "RUC o C.I.", "ruc") + fld("facTel", "Teléfono / WhatsApp del cliente", "tel", "tel") + fld("facPay", "Forma de pago", "pay") + fld("facNote", "Nota (opcional)", "note") + "</section>" +
+      '<section class="card"><h2>Ticket ' + esc(fac.data.invoice.no) + '</h2><div id="tkt">' + ticketHtml() + "</div>" +
+      '<div class="row"><button class="btn small" type="button" data-act="fwa">Enviar por WhatsApp</button><button class="btn ghost small" type="button" data-act="fcopy">Copiar</button><button class="btn ghost small" type="button" data-act="fprint">Imprimir</button></div>' +
+      '<p class="status" id="fstatus" role="status"></p></section>';
+  }
+  return h;
+}
+async function loadTicket() {
+  fac.busy = true; fac.err = ""; fac.data = null; render();
+  try {
+    var d = await oapi({ action: "ticket", cust: fac.cust, order: fac.ord });
+    fac.data = d; fac.cust = d.customer.code; fac.ord = d.order.code;
+    var bl = d.order.billing || {}, iv = d.invoice;
+    fac.name = iv.name != null ? iv.name : (bl.name || d.customer.name); fac.ruc = iv.ruc != null ? iv.ruc : (bl.ruc || d.customer.ruc);
+    fac.tel = iv.tel != null ? iv.tel : (bl.tel || d.customer.tel); fac.pay = iv.pay != null ? iv.pay : "Efectivo"; fac.note = iv.note || "";
+    ord.orders.forEach(function (x) { if (x.code === d.order.code) x.invoice = d.invoice; });
+  } catch (e) { fac.err = e.message; }
+  fac.busy = false; render();
+}
+async function facSave() {
+  var d = await oapi({ action: "ticket", cust: fac.cust, order: fac.ord, save: true, fix: { name: fac.name, ruc: fac.ruc, tel: fac.tel, pay: fac.pay, note: fac.note } });
+  fac.data.invoice = d.invoice; ord.orders.forEach(function (x) { if (x.code === d.order.code) x.invoice = d.invoice; });
+}
+function facStatus(t, k) { var s = document.getElementById("fstatus"); if (s) { s.textContent = t; s.className = "status " + (k || ""); } }
+async function facSend() {
+  var n = digits(fac.tel); if (n.charAt(0) === "0") n = "595" + n.slice(1);
+  if (n.length < 9 || n.length > 15) { facStatus("Cargá el teléfono del cliente con código de país (ej. 595981123456) para enviarle el ticket.", "bad"); return; }
+  var w = window.open("", "_blank");
+  try { await facSave(); } catch (e) { if (w) w.close(); facStatus(e.message, "bad"); return; }
+  var url = "https://wa.me/" + n + "?text=" + encodeURIComponent(ticketText());
+  if (w) w.location.href = url; else facStatus("El navegador bloqueó la ventana. Permití ventanas emergentes e intentá de nuevo.", "bad");
+}
+async function facCopy() {
+  try { await facSave(); } catch (e) {}
+  try { await navigator.clipboard.writeText(ticketText().replace(/\*/g, "")); facStatus("Ticket copiado.", "ok"); }
+  catch (e) { facStatus("No se pudo copiar. Usá Enviar por WhatsApp o Imprimir.", "bad"); }
+}
+async function facPrint() {
+  try { await facSave(); } catch (e) {}
+  var w = window.open("", "_blank"); if (!w) { facStatus("El navegador bloqueó la ventana. Permití ventanas emergentes.", "bad"); return; }
+  w.document.write('<!doctype html><meta charset="utf-8"><title>Ticket ' + esc(fac.data.invoice.no) + '</title><style>body{font:14px/1.45 monospace;max-width:320px;margin:16px auto;color:#000}.tkc{text-align:center}.tkr{display:flex;justify-content:space-between;gap:8px}hr{border:0;border-top:1px dashed #000;margin:8px 0}</style>' + ticketHtml());
+  w.document.close(); w.focus(); setTimeout(function () { w.print(); }, 300);
 }
 function mapLink(u) { return /^https?:\/\//i.test(u || "") ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">Abrir en Google Maps</a>' : "—"; }
 function custList() {
@@ -231,8 +317,8 @@ function ordersHtml(which) {
 }
 function appHtml() {
   return '<div class="top">' + brandHtml("Administrador" + (cfg && cfg.num ? " · " + esc(cfg.num) : "")) + '<button class="btn ghost small" type="button" data-act="logout">Salir</button></div>' +
-    '<div class="tabs"><button type="button" data-act="tab-cat" class="' + (tab === "cat" ? "cur" : "") + '">Catálogo</button><button type="button" data-act="tab-ord" class="' + (tab === "ord" ? "cur" : "") + '">Pedidos</button><button type="button" data-act="tab-cust" class="' + (tab === "cust" ? "cur" : "") + '">Clientes</button></div>' +
-    (tab === "cat" ? catHtml() : ordersHtml(tab));
+    '<div class="tabs"><button type="button" data-act="tab-cat" class="' + (tab === "cat" ? "cur" : "") + '">Catálogo</button><button type="button" data-act="tab-ord" class="' + (tab === "ord" ? "cur" : "") + '">Pedidos</button><button type="button" data-act="tab-cust" class="' + (tab === "cust" ? "cur" : "") + '">Clientes</button><button type="button" data-act="tab-fac" class="' + (tab === "fac" ? "cur" : "") + '">Facturar</button></div>' +
+    (tab === "cat" ? catHtml() : tab === "fac" ? facHtml() : ordersHtml(tab));
 }
 function catHtml() {
   var h = '<div class="savebar"><div class="row1"><strong>Mi catálogo</strong><button class="btn small" type="button" id="saveBtn" data-act="save">Guardar y publicar</button></div><p class="status" id="status" role="status"></p></div>' +
@@ -243,6 +329,10 @@ function catHtml() {
     '<label class="f" for="admin">WhatsApp que recibe los pedidos<input type="tel" id="admin" data-cfg="admin" value="' + esc(cfg.admin) + '"></label>' +
     '<p class="note" id="adminHint">Los pedidos llegan a +' + esc(digits(cfg.admin)) + ". Usá el código de país, por ejemplo 595.</p>" +
     '<label class="f" for="npw">Cambiar mi clave (opcional)<input type="password" id="npw" data-cfg="newPassword" autocomplete="new-password" placeholder="Mínimo 6 caracteres" value="' + esc(cfg.newPassword) + '"></label></section>' +
+    '<section class="card"><h2>Datos de la empresa para el ticket</h2><p class="note">Aparecen arriba del ticket que le mandás al cliente al facturar.</p>' +
+    '<label class="f" for="bruc">RUC de la empresa<input type="text" id="bruc" data-cfg="ruc" maxlength="30" value="' + esc(cfg.ruc) + '" placeholder="Ej: 80012345-6"></label>' +
+    '<label class="f" for="bdir">Dirección<input type="text" id="bdir" data-cfg="dir" maxlength="120" value="' + esc(cfg.dir) + '" placeholder="Ej: Av. Mcal. López 123, Encarnación"></label>' +
+    '<label class="f" for="btel">Teléfono<input type="tel" id="btel" data-cfg="tel" maxlength="30" value="' + esc(cfg.tel) + '" placeholder="Ej: 0981 123 456"></label></section>' +
     '<section class="card"><h2>Textos del catálogo</h2>' +
     '<label class="f" for="sub">Texto debajo del nombre<input type="text" id="sub" data-cfg="subtitle" maxlength="30" value="' + esc(cfg.subtitle) + '" placeholder="Catálogo"></label>' +
     '<label class="f" for="wel">Mensaje de bienvenida<textarea id="wel" rows="2" data-cfg="welcome" maxlength="220" placeholder="Marcá lo que querés y enviá tu pedido por WhatsApp.">' + esc(cfg.welcome) + '</textarea></label>' +
@@ -379,7 +469,7 @@ async function save() {
   if (err) { msg = err; msgKind = "bad"; updateBar(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
   busy = true; msg = "Publicando…"; msgKind = ""; updateBar();
   try {
-    var d = await api("/api/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, settings: { name: cfg.name, color: cfg.color, admin: cfg.admin, subtitle: cfg.subtitle, welcome: cfg.welcome, currency: cfg.currency, orderTitle: cfg.orderTitle, billing: cfg.billing, newPassword: cfg.newPassword, logo: cfg.logoData || undefined, removeLogo: cfg.removeLogo && !cfg.logoData }, products: cfg.products }) });
+    var d = await api("/api/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, settings: { name: cfg.name, color: cfg.color, admin: cfg.admin, subtitle: cfg.subtitle, welcome: cfg.welcome, currency: cfg.currency, orderTitle: cfg.orderTitle, billing: cfg.billing, ruc: cfg.ruc, dir: cfg.dir, tel: cfg.tel, newPassword: cfg.newPassword, logo: cfg.logoData || undefined, removeLogo: cfg.removeLogo && !cfg.logoData }, products: cfg.products }) });
     if (cfg.newPassword) { pw = cfg.newPassword; try { sessionStorage.setItem(PW_KEY, pw); } catch (e3) {} }
     takeCatalog(d); dirty = false; busy = false; msg = "Publicado. Los clientes ya ven los cambios."; msgKind = "ok"; render();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -449,6 +539,7 @@ function updateSend() { var el = document.getElementById("sendcat"); if (el) el.
 
 app.addEventListener("input", function (e) {
   if (e.target.id === "q") { q = e.target.value; var r = document.getElementById("res"); if (r) r.innerHTML = tab === "ord" ? ordList() : custList(); return; }
+  if (e.target.getAttribute("data-fac")) { fac[e.target.getAttribute("data-fac")] = e.target.value; var tk = document.getElementById("tkt"); if (tk) tk.innerHTML = ticketHtml(); return; }
   var t = e.target, pid = t.getAttribute("data-pid"), f = t.getAttribute("data-field"), c = t.getAttribute("data-cfg");
   if (pid && f) {
     var p = byId(pid); if (!p) return;
@@ -458,7 +549,7 @@ app.addEventListener("input", function (e) {
     cfg.admin = t.value; markDirty();
     var h = document.getElementById("adminHint"); if (h) h.textContent = "Los pedidos llegan a +" + digits(t.value) + ". Usá el código de país, por ejemplo 595.";
   } else if (c === "billing") { cfg.billing = t.checked; markDirty(); }
-  else if (c === "name" || c === "color" || c === "subtitle" || c === "welcome" || c === "currency" || c === "orderTitle" || c === "newPassword") {
+  else if (c === "name" || c === "color" || c === "subtitle" || c === "welcome" || c === "currency" || c === "orderTitle" || c === "newPassword" || c === "ruc" || c === "dir" || c === "tel") {
     cfg[c] = t.value; markDirty();
   } else if (c === "cpick") {
     var cu = ord.customers.filter(function (x) { return x.code === t.value; })[0];
@@ -481,6 +572,12 @@ app.addEventListener("click", function (e) {
   var b = e.target.closest("[data-act]"); if (!b) return;
   var act = b.getAttribute("data-act"), pid = b.getAttribute("data-pid");
   if (act === "tab-cat") { tab = "cat"; render(); return; }
+  if (act === "tab-fac") { tab = "fac"; if (!ord.loaded) loadOrders(); else render(); return; }
+  if (act === "facturar") { fac.ord = b.getAttribute("data-code"); fac.cust = b.getAttribute("data-cust"); tab = "fac"; loadTicket(); return; }
+  if (act === "fload") { fac.cust = (document.getElementById("fcust") || {}).value || ""; fac.ord = (document.getElementById("ford") || {}).value || ""; loadTicket(); return; }
+  if (act === "fwa") { facSend(); return; }
+  if (act === "fcopy") { facCopy(); return; }
+  if (act === "fprint") { facPrint(); return; }
   if (act === "tab-ord" || act === "tab-cust") { tab = act === "tab-ord" ? "ord" : "cust"; q = ""; loadOrders(); return; }
   if (act === "reload") { loadOrders(); return; }
   if (act === "newcust") { newCust(); return; }
@@ -504,7 +601,7 @@ app.addEventListener("click", function (e) {
   }
   if (act === "login") { enter(document.getElementById("slug").value, document.getElementById("pw").value); }
   else if (act === "rmlogo") { cfg.logoData = ""; cfg.removeLogo = true; markDirty(); render(); }
-  else if (act === "logout") { cfg = null; pw = ""; tab = "cat"; ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {}, pins: {} }; try { sessionStorage.removeItem(PW_KEY); } catch (er) {} render(); }
+  else if (act === "logout") { fac = { cust: "", ord: "", data: null, err: "", busy: false, name: "", ruc: "", tel: "", pay: "Efectivo", note: "" }; cfg = null; pw = ""; tab = "cat"; ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {}, pins: {} }; try { sessionStorage.removeItem(PW_KEY); } catch (er) {} render(); }
   else if (act === "save") { save(); }
   else if (act === "add") {
     cfg.products.push({ id: nextId(), name: "", desc: "", price: 0, old: 0, offer: "", imgs: [] }); markDirty(); render();
