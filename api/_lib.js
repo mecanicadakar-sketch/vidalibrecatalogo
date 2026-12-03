@@ -231,6 +231,7 @@ async function readCatalog(slug, shop) {
     name: shop.name || slug,
     color: shop.color || "#0f7a52",
     admin: shop.admin || "",
+    ruc: shop.ruc || "", dir: shop.dir || "", tel: shop.tel || "",
     logo: shop.hasLogo ? "/api/logo?c=" + slug + "&v=" + (shop.lv || 0) : "",
     subtitle: shop.subtitle || "Catálogo",
     welcome: shop.welcome || "",

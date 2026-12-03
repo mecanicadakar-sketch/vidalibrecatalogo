@@ -26,6 +26,31 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true });
     }
 
+    if (b.action === "ticket") {
+      const om = String(b.order || "").trim().match(/^p-?(\d+)$/i);
+      const cm = String(b.cust || "").trim().match(/^(clx|c)-?(\d+)$/i);
+      if (!om || !cm) return res.status(400).json({ error: "Escribí el código de cliente (CLX-24523) y el de pedido (P-0001)." });
+      const oc = pad("P", parseInt(om[1], 10));
+      const cc = cm[1].toLowerCase() === "clx" ? "CLX-" + cm[2] : pad("C", parseInt(cm[2], 10));
+      const [oraw, craw] = await redis([["GET", ordKey(slug, oc)], ["GET", custKey(slug, cc)]]);
+      const o = parse(oraw);
+      if (!o) return res.status(404).json({ error: "No existe el pedido " + oc + "." });
+      if (o.cust !== cc) return res.status(400).json({ error: "El pedido " + oc + " no pertenece al cliente " + cc + "." });
+      const cu = parse(craw) || {};
+      let changed = false;
+      if (!o.invoice) { const [n] = await redis([["INCR", seqKey(slug, "inv")]]); o.invoice = { no: pad("T", n), at: Date.now() }; changed = true; }
+      if (b.save && b.fix && typeof b.fix === "object") {
+        o.invoice.name = clean(b.fix.name, 80); o.invoice.ruc = clean(b.fix.ruc, 30); o.invoice.tel = clean(b.fix.tel, 30);
+        o.invoice.pay = clean(b.fix.pay, 40); o.invoice.note = clean(b.fix.note, 200); changed = true;
+      }
+      if (changed) await redis([["SET", ordKey(slug, oc), JSON.stringify(o)]]);
+      return res.status(200).json({
+        order: o, invoice: o.invoice,
+        customer: { code: cc, name: cu.name || (o.billing || {}).name || "", ruc: cu.ruc || (o.billing || {}).ruc || "", tel: cu.tel || (o.billing || {}).tel || "", dir: cu.dir || "", mail: cu.mail || "" },
+        biz: { name: shop.name || "", ruc: shop.ruc || "", dir: shop.dir || "", tel: shop.tel || "", currency: shop.currency || "Gs." },
+      });
+    }
+
     if (b.action === "newcust") {
       const name = clean(b.name, 80), ruc = clean(b.ruc, 30), tel = clean(b.tel, 30), mine = clean(b.pin, 20);
       if (!name) return res.status(400).json({ error: "Escribí el nombre del cliente." });

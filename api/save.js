@@ -33,6 +33,7 @@ module.exports = async (req, res) => {
     next.currency = str(s.currency, 8).trim() || "Gs.";
     next.orderTitle = str(s.orderTitle, 40).trim() || "Nuevo pedido";
     next.billing = s.billing !== false;
+    next.ruc = str(s.ruc, 30).trim(); next.dir = str(s.dir, 120).trim(); next.tel = str(s.tel, 30).trim();
     if (s.newPassword) {
       if (String(s.newPassword).length < 6) return res.status(400).json({ error: "La clave nueva debe tener al menos 6 caracteres." });
       next.pw = hashPw(s.newPassword); delete next.pwEnc;
