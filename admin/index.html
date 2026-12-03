@@ -237,6 +237,7 @@ async function loadTicket() {
   fac.busy = true; fac.err = ""; fac.data = null; render();
   try {
     var d = await oapi({ action: "ticket", cust: fac.cust, order: fac.ord });
+    if (!d || !d.order || !d.invoice || !d.customer || !d.biz) throw new Error("El servidor todavía no tiene la versión nueva. Subí también api/orders.js, api/save.js y api/_lib.js a GitHub y esperá que Vercel termine de publicar.");
     fac.data = d; fac.cust = d.customer.code; fac.ord = d.order.code;
     var bl = d.order.billing || {}, iv = d.invoice;
     fac.name = iv.name != null ? iv.name : (bl.name || d.customer.name); fac.ruc = iv.ruc != null ? iv.ruc : (bl.ruc || d.customer.ruc);
