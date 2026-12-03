@@ -1,0 +1,95 @@
+// POST /api/save {slug, password, settings:{name,color,admin,logo,removeLogo,newPassword}, products:[...]}
+// Cada foto llega como data:image/... (nueva) o como /api/img?c=..&id=..&i=.. (ya guardada).
+const { redis, parse, verifyShop, PLANS, planOf, hashPw, readCatalog, sendError, slugOf, shopKey, logoKey, metaKey, prodKey } = require("./_lib");
+
+const str = (s, n) => String(s == null ? "" : s).slice(0, n);
+const num = (v) => Math.max(0, Math.min(999999999, parseInt(v, 10) || 0));
+
+module.exports = async (req, res) => {
+  if (req.method !== "POST") return res.status(405).json({ error: "Método no permitido." });
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const slug = slugOf(body.slug);
+  try {
+    const shop = await verifyShop(slug, body.password);
+    if (!shop) return res.status(401).json({ error: "Negocio o clave incorrectos." });
+
+    const list = Array.isArray(body.products) ? body.products : null;
+    const plan = PLANS[planOf(shop)];
+    if (!list) return res.status(400).json({ error: "Lista de productos inválida." });
+    if (list.length > plan.max) return res.status(400).json({ error: "Tu " + plan.name + " permite hasta " + plan.max + " artículos. Quitá algunos o pedí un plan mayor." });
+
+    // Datos del negocio
+    const s = body.settings && typeof body.settings === "object" ? body.settings : {};
+    const next = Object.assign({}, shop);
+    const name = str(s.name, 60).trim();
+    if (name.length < 2) return res.status(400).json({ error: "Escribí el nombre del negocio." });
+    next.name = name;
+    next.color = /^#[0-9a-fA-F]{6}$/.test(s.color || "") ? s.color.toLowerCase() : shop.color || "#0f7a52";
+    const admin = String(s.admin || "").replace(/\D/g, "");
+    if (admin.length < 9 || admin.length > 15) return res.status(400).json({ error: "Revisá el WhatsApp: usá el código de país, por ejemplo 595981123456." });
+    next.admin = admin;
+    next.subtitle = str(s.subtitle, 30).trim() || "Catálogo";
+    next.welcome = str(s.welcome, 220).trim();
+    next.currency = str(s.currency, 8).trim() || "Gs.";
+    next.orderTitle = str(s.orderTitle, 40).trim() || "Nuevo pedido";
+    next.billing = s.billing !== false;
+    next.ruc = str(s.ruc, 30).trim(); next.dir = str(s.dir, 120).trim(); next.tel = str(s.tel, 30).trim();
+    if (s.newPassword) {
+      if (String(s.newPassword).length < 6) return res.status(400).json({ error: "La clave nueva debe tener al menos 6 caracteres." });
+      next.pw = hashPw(s.newPassword); delete next.pwEnc;
+    }
+    const cmds = [];
+    if (typeof s.logo === "string" && /^data:image\/(png|jpeg|webp);base64,/.test(s.logo)) {
+      if (s.logo.length > 350000) return res.status(413).json({ error: "El logo pesa demasiado." });
+      cmds.push(["SET", logoKey(slug), s.logo]);
+      next.hasLogo = true; next.lv = Date.now();
+    } else if (s.removeLogo) {
+      cmds.push(["DEL", logoKey(slug)]);
+      next.hasLogo = false;
+    }
+
+    // Productos
+    const [metaRaw] = await redis([["GET", metaKey(slug)]]);
+    const oldMeta = parse(metaRaw) || {};
+    const oldIds = (oldMeta.order || []).filter((n) => Number.isInteger(n));
+    const needed = new Set();
+    list.forEach((p) => (Array.isArray(p.imgs) ? p.imgs : []).forEach((u) => {
+      const m = typeof u === "string" && u.match(/^\/api\/img\?c=([a-z0-9-]+)&id=(\d+)&i=(\d)/);
+      if (m && m[1] === slug) needed.add(+m[2]);
+    }));
+    const oldData = {};
+    if (needed.size) {
+      const ids = [...needed];
+      const rows = (await redis([["MGET", ...ids.map((id) => prodKey(slug, id))]]))[0] || [];
+      ids.forEach((id, i) => { oldData[id] = parse(rows[i]); });
+    }
+
+    const seen = new Set(), order = [], v = Date.now();
+    let nextId = Math.max(0, parseInt(oldMeta.seq, 10) || 0, ...oldIds, ...list.map((p) => parseInt(p.id, 10) || 0)) + 1;
+    for (const p of list) {
+      let id = parseInt(p.id, 10);
+      if (!(id > 0) || seen.has(id)) id = nextId++;
+      seen.add(id);
+      const imgs = [];
+      for (const u of (Array.isArray(p.imgs) ? p.imgs : []).slice(0, plan.maxImgs)) {
+        if (typeof u !== "string") continue;
+        if (/^data:image\/(jpeg|png|webp);base64,/.test(u) && u.length < 700000) { imgs.push(u); continue; }
+        const m = u.match(/^\/api\/img\?c=([a-z0-9-]+)&id=(\d+)&i=(\d)/);
+        const keep = m && m[1] === slug && oldData[+m[2]] && Array.isArray(oldData[+m[2]].imgs) ? oldData[+m[2]].imgs[+m[3]] : null;
+        if (keep) imgs.push(keep);
+      }
+      const rec = { name: str(p.name, 120).trim(), desc: str(p.desc, 600).trim(), price: num(p.price), old: num(p.old), offer: str(p.offer, 160).trim(), imgs, v };
+      if (!rec.name || !rec.price) return res.status(400).json({ error: "Cada producto necesita título y precio." });
+      await redis([["SET", prodKey(slug, id), JSON.stringify(rec)]]);
+      order.push(id);
+    }
+    const removed = oldIds.filter((id) => !seen.has(id));
+    if (removed.length) await redis([["DEL", ...removed.map((id) => prodKey(slug, id))]]);
+    cmds.push(["SET", metaKey(slug), JSON.stringify({ order, v, seq: Math.max(nextId - 1, ...order) })]);
+    cmds.push(["SET", shopKey(slug), JSON.stringify(next)]);
+    await redis(cmds);
+    return res.status(200).json(await readCatalog(slug, next));
+  } catch (e) {
+    return sendError(res, e);
+  }
+};
