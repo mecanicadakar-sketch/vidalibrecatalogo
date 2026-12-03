@@ -48,6 +48,14 @@ select { font: 400 1rem var(--font-body); color: var(--fg); background: var(--bg
 .tk hr { border: 0; border-top: 1px dashed #888; margin: 6px 0; width: 100%; }
 .tkc { text-align: center; }
 .tkr { display: flex; justify-content: space-between; gap: 8px; }
+.avisoPedido { position: fixed; bottom: 20px; right: 20px; z-index: 9999; max-width: min(92vw, 340px); background: #1b5e20; color: #fff; padding: 14px 18px; border-radius: 8px; font-family: sans-serif; display: flex; align-items: center; gap: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.35); cursor: pointer; animation: avIn .25s ease-out; }
+.avisoPedido b { display: block; font-size: 1.05rem; }
+.avisoPedido small { display: block; opacity: .9; font-size: .8rem; margin-top: 2px; }
+.avisoPedido svg { flex: none; width: 34px; height: 34px; transform-origin: 50% 8%; animation: avRing .6s ease-in-out 3; }
+@keyframes avIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes avRing { 0%,100% { transform: rotate(0); } 25% { transform: rotate(18deg); } 75% { transform: rotate(-18deg); } }
+.nb { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 4px; border-radius: 99px; background: #d93025; color: #fff; font-size: .72rem; line-height: 18px; }
+.pill.ok { background: var(--accent); color: var(--accent-fg); }
 .pill { display: inline-block; border-radius: 99px; padding: 2px 10px; font-size: .75rem; font-weight: 600; background: var(--accent-soft); }
 .lines { margin: 0; padding-left: 18px; font-size: .88rem; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: .88rem; }
@@ -131,6 +139,7 @@ async function enter(shopSlug, password) {
     sendEdited = false; sendMsg = defaultMsg();
     loading = false; dirty = false; msg = ""; msgKind = ""; render();
     if (!ord.loaded) loadOrders();
+    startPolling();
   } catch (e) {
     loading = false; pw = ""; cfg = null; try { sessionStorage.removeItem(PW_KEY); } catch (e2) {}
     loginErr = e.message; render();
@@ -176,7 +185,12 @@ function fmtDate(ts) { try { return new Date(ts).toLocaleString("es-PY", { dateS
 var STATUS = [["nuevo", "Nuevo"], ["preparando", "Preparando"], ["entregado", "Entregado"], ["cancelado", "Cancelado"]];
 function matches(o, text) { var s = text.toLowerCase().trim(); return !s || JSON.stringify(o).toLowerCase().indexOf(s) > -1; }
 function ordList() {
-  var list = ord.orders.filter(function (o) { return matches({ c: o.code, k: o.cust, b: o.billing }, q); });
+  var list = ord.orders.filter(function (o) {
+    if (ord.filter === "nuevo" && o.status !== "nuevo") return false;
+    if (ord.filter === "porfact" && (o.invoiced || o.status === "cancelado")) return false;
+    if (ord.filter === "porent" && (o.status === "entregado" || o.status === "cancelado")) return false;
+    return matches({ c: o.code, k: o.cust, b: o.billing }, q);
+  });
   if (!list.length) return '<p class="note">' + (ord.orders.length ? "No hay pedidos con esa búsqueda." : "Todavía no hay pedidos. Cuando un cliente envíe uno, aparece acá con su código.") + "</p>";
   return list.map(function (o) {
     var n = (o.items || []).reduce(function (s, i) { return s + i.qty; }, 0), b = o.billing || {}, open = openOrder === o.code;
@@ -187,8 +201,8 @@ function ordList() {
       "<div><b>" + esc(o.cust) + "</b> · " + esc(b.name || "") + "</div>" +
       "<div><b>" + fmtMoney(o.total) + "</b> · " + n + (n === 1 ? " unidad" : " unidades") + "</div>" +
       '<label class="f" for="st' + esc(o.code) + '">Estado<select id="st' + esc(o.code) + '" data-ostatus="' + esc(o.code) + '">' + STATUS.map(function (s) { return '<option value="' + s[0] + '"' + (o.status === s[0] ? " selected" : "") + ">" + s[1] + "</option>"; }).join("") + "</select></label>" +
-      (o.invoice ? '<div><span class="pill">Facturado ' + esc(o.invoice.no) + "</span></div>" : "") +
-      detail + '<div class="row"><button class="btn ghost small" type="button" data-act="toggle" data-code="' + esc(o.code) + '">' + (open ? "Ocultar detalle" : "Ver detalle") + '</button><button class="btn small" type="button" data-act="facturar" data-code="' + esc(o.code) + '" data-cust="' + esc(o.cust) + '">' + (o.invoice ? "Ver ticket" : "Facturar") + "</button></div></article>";
+      '<div class="row">' + (o.invoiced ? '<span class="pill ok">Facturado' + (o.invoice ? " · " + esc(o.invoice.no) : "") + "</span>" : '<span class="pill">Sin facturar</span>') + (o.status === "entregado" ? '<span class="pill ok">Entregado</span>' : o.status === "cancelado" ? '<span class="pill">Cancelado</span>' : '<span class="pill">' + (o.status === "preparando" ? "Preparando" : "Nuevo") + "</span>") + "</div>" +
+      detail + '<div class="row"><button class="btn ghost small" type="button" data-act="mdeliv" data-code="' + esc(o.code) + '">' + (o.status === "entregado" ? "↩ Quitar entregado" : "✔ Marcar entregado") + '</button><button class="btn ghost small" type="button" data-act="minv" data-code="' + esc(o.code) + '">' + (o.invoiced ? "↩ Quitar facturado" : "✔ Marcar facturado") + '</button></div><div class="row"><button class="btn ghost small" type="button" data-act="toggle" data-code="' + esc(o.code) + '">' + (open ? "Ocultar detalle" : "Ver detalle") + '</button><button class="btn small" type="button" data-act="facturar" data-code="' + esc(o.code) + '" data-cust="' + esc(o.cust) + '">' + (o.invoice ? "Ver ticket" : "Facturar") + "</button></div></article>";
   }).join("");
 }
 var fac = { cust: "", ord: "", data: null, err: "", busy: false, name: "", ruc: "", tel: "", pay: "Efectivo", note: "" };
@@ -305,6 +319,7 @@ function ordersHtml(which) {
   if (ord.loading) h += '<p class="note">Cargando…</p>';
   else h += '<p class="note">' + (which === "ord" ? ord.totals.orders || 0 : ord.totals.customers || 0) + " en total. Se muestran los más recientes.</p>" +
     '<label class="f" for="q">Buscar<input type="search" id="q" value="' + esc(q) + '" placeholder="Código, nombre o RUC"></label>' +
+    (which === "ord" ? '<label class="f" for="ofilter">Mostrar<select id="ofilter" data-ofilter="1">' + [["", "Todos los pedidos"], ["nuevo", "Solo nuevos"], ["porfact", "Pendientes de facturar"], ["porent", "Pendientes de entregar"]].map(function (f) { return '<option value="' + f[0] + '"' + ((ord.filter || "") === f[0] ? " selected" : "") + ">" + f[1] + "</option>"; }).join("") + "</select></label>" : "") +
     '<div class="row"><button class="btn ghost small" type="button" data-act="reload">Actualizar</button><button class="btn ghost small" type="button" data-act="' + (which === "ord" ? "csvo" : "csvc") + '">Descargar para Excel (CSV)</button></div>';
   if (which === "cust" && !ord.loading) {
     h += '<h2 style="margin-top:6px">Nuevo cliente</h2><p class="note">Creá un cliente' + (cfg.portal ? ' y su clave para que entre a "Soy cliente: ver mis pedidos"' : "") + '.</p>' +
@@ -320,8 +335,8 @@ function ordersHtml(which) {
   return h + "</section>" + (ord.loading ? "" : '<div id="res" style="display:flex;flex-direction:column;gap:14px">' + (which === "ord" ? ordList() : custList()) + "</div>");
 }
 function appHtml() {
-  return '<div class="top">' + brandHtml(cfg && cfg.num ? "Código Empresa: " + esc(cfg.num) : "Administrador") + '<button class="btn ghost small" type="button" data-act="logout">Salir</button></div>' +
-    '<div class="tabs"><button type="button" data-act="tab-cat" class="' + (tab === "cat" ? "cur" : "") + '">Catálogo</button><button type="button" data-act="tab-ord" class="' + (tab === "ord" ? "cur" : "") + '">Pedidos</button><button type="button" data-act="tab-cust" class="' + (tab === "cust" ? "cur" : "") + '">Clientes</button><button type="button" data-act="tab-fac" class="' + (tab === "fac" ? "cur" : "") + '">Facturar</button></div>' +
+  return '<div class="top">' + brandHtml(cfg && cfg.num ? "Código Empresa: " + esc(cfg.num) : "Administrador") + '<div class="row">' + (alertsAvailable() && Notification.permission === "default" ? '<button class="btn ghost small" type="button" data-act="avisos">🔔 Activar avisos</button>' : "") + '<button class="btn ghost small" type="button" data-act="logout">Salir</button></div></div>' +
+    '<div class="tabs"><button type="button" data-act="tab-cat" class="' + (tab === "cat" ? "cur" : "") + '">Catálogo</button><button type="button" data-act="tab-ord" class="' + (tab === "ord" ? "cur" : "") + '">Pedidos' + (ord.nuevos ? ' <span class="nb">' + ord.nuevos + "</span>" : "") + '</button><button type="button" data-act="tab-cust" class="' + (tab === "cust" ? "cur" : "") + '">Clientes</button><button type="button" data-act="tab-fac" class="' + (tab === "fac" ? "cur" : "") + '">Facturar</button></div>' +
     (tab === "cat" ? catHtml() : tab === "fac" ? facHtml() : ordersHtml(tab));
 }
 function catHtml() {
@@ -436,7 +451,81 @@ async function setStatus(code, status) {
   try {
     await api("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, action: "status", code: code, status: status }) });
     ord.orders.forEach(function (o) { if (o.code === code) o.status = status; }); ord.err = "";
+    pollOrders();
   } catch (e) { ord.err = e.message; render(); }
+}
+async function toggleDelivered(code) {
+  var o = ord.orders.filter(function (x) { return x.code === code; })[0]; if (!o) return;
+  await setStatus(code, o.status === "entregado" ? "preparando" : "entregado"); render();
+}
+async function toggleInvoiced(code) {
+  var o = ord.orders.filter(function (x) { return x.code === code; })[0]; if (!o) return;
+  try { await oapi({ action: "invoiced", code: code, done: !o.invoiced }); o.invoiced = !o.invoiced; ord.err = ""; } catch (e) { ord.err = e.message; }
+  render();
+}
+
+/* ===== Avisos de pedidos nuevos ===== */
+var pollTimer = null, audioCtx = null, titleBase = document.title, flashTimer = null;
+function alertsAvailable() { return typeof Notification !== "undefined"; }
+function numOf(c) { return parseInt(String(c).split("-")[1], 10) || 0; }
+function beep() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.22].forEach(function (d, i) {
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = "sine"; o.frequency.value = i ? 1175 : 880;
+      g.gain.setValueAtTime(0.0001, audioCtx.currentTime + d); g.gain.exponentialRampToValueAtTime(0.35, audioCtx.currentTime + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + d + 0.35);
+      o.connect(g); g.connect(audioCtx.destination); o.start(audioCtx.currentTime + d); o.stop(audioCtx.currentTime + d + 0.4);
+    });
+  } catch (e) {}
+}
+function setTitleCount() {
+  clearInterval(flashTimer); flashTimer = null;
+  document.title = (ord.nuevos ? "(" + ord.nuevos + ") " : "") + titleBase;
+}
+function showAlert(fresh) {
+  var f = fresh[0]; if (!f) return;
+  var text = fresh.length > 1 ? fresh.length + " pedidos nuevos (último " + f.code + ")" : "Nuevo pedido " + f.code + " · " + fmtMoney(f.total) + (f.name ? " · " + f.name : "");
+  var box = document.getElementById("alerts");
+  if (!box) { box = document.createElement("div"); box.id = "alerts"; document.body.appendChild(box); }
+  var bell = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2a1.5 1.5 0 0 0-1.5 1.5v.6A6.5 6.5 0 0 0 5.5 10.5v3.2L4 16.5v1h16v-1l-1.5-2.8v-3.2a6.5 6.5 0 0 0-5-6.4v-.6A1.5 1.5 0 0 0 12 2Z" fill="#ffd54f"/><path d="M9.5 19a2.5 2.5 0 0 0 5 0Z" fill="#ffd54f"/></svg>';
+  box.innerHTML = '<div class="avisoPedido" role="alert" data-act="seeord">' + bell + '<div><b>Nuevo Pedido</b><small>' + esc(text) + "</small></div></div>";
+  clearTimeout(box._t); box._t = setTimeout(function () { box.innerHTML = ""; }, 5000);
+  beep();
+  var on = false; clearInterval(flashTimer);
+  flashTimer = setInterval(function () { on = !on; document.title = on ? "🔔 " + text : titleBase; }, 1200);
+  try { if (alertsAvailable() && Notification.permission === "granted" && document.hidden) new Notification("Nuevo pedido " + f.code, { body: text, icon: "/img/icon-192.png" }); } catch (e) {}
+}
+function updateBadge() {
+  var b = document.querySelector('[data-act="tab-ord"]');
+  if (b) b.innerHTML = "Pedidos" + (ord.nuevos ? ' <span class="nb">' + ord.nuevos + "</span>" : "");
+  if (!flashTimer) setTitleCount();
+}
+async function refreshOrdersQuiet() {
+  try {
+    var d = await oapi({ action: "list" });
+    ord.orders = d.orders || []; ord.customers = d.customers || []; ord.totals = d.totals || {}; ord.loaded = true;
+    var r = document.getElementById("res"); if (r && tab === "ord") r.innerHTML = ordList();
+  } catch (e) {}
+}
+async function pollOrders() {
+  if (!cfg || !pw) return;
+  try {
+    var d = await oapi({ action: "pending" });
+    ord.nuevos = d.nuevos || 0;
+    if (ord.seen == null) ord.seen = d.latest || 0;
+    else if ((d.latest || 0) > ord.seen) {
+      var fresh = (d.recent || []).filter(function (r) { return numOf(r.code) > ord.seen; });
+      ord.seen = d.latest; showAlert(fresh); refreshOrdersQuiet();
+    }
+    updateBadge();
+  } catch (e) {}
+}
+function startPolling() { stopPolling(); pollOrders(); pollTimer = setInterval(pollOrders, 30000); }
+function stopPolling() { clearInterval(pollTimer); pollTimer = null; var bx = document.getElementById("alerts"); if (bx) bx.innerHTML = ""; clearInterval(flashTimer); flashTimer = null; document.title = titleBase; }
+async function enableAlerts() {
+  beep();
+  try { if (alertsAvailable()) await Notification.requestPermission(); } catch (e) {}
+  render();
 }
 function csvCell(v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }
 function downloadCsv(name, rows) {
@@ -566,16 +655,22 @@ app.addEventListener("input", function (e) {
 });
 app.addEventListener("change", function (e) {
   var t = e.target;
+  if (t.getAttribute("data-ofilter")) { ord.filter = t.value; var rr = document.getElementById("res"); if (rr) rr.innerHTML = ordList(); return; }
   if (t.getAttribute("data-ostatus")) { setStatus(t.getAttribute("data-ostatus"), t.value); return; }
   if (t.id === "logoFile" && t.files.length) { setLogo(t.files[0]); return; }
   if (t.getAttribute("data-cfg") === "billing") { cfg.billing = t.checked; markDirty(); return; }
   if (t.type === "file" && t.getAttribute("data-pid")) { var p = byId(t.getAttribute("data-pid")); if (p && t.files.length) addPhotos(p, t.files); }
 });
 app.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.target.id === "pw" || e.target.id === "slug")) enter(document.getElementById("slug").value, document.getElementById("pw").value); });
-app.addEventListener("click", function (e) {
+document.addEventListener("click", function (e) {
   var b = e.target.closest("[data-act]"); if (!b) return;
   var act = b.getAttribute("data-act"), pid = b.getAttribute("data-pid");
   if (act === "tab-cat") { tab = "cat"; render(); return; }
+  if (act === "mdeliv") { toggleDelivered(b.getAttribute("data-code")); return; }
+  if (act === "minv") { toggleInvoiced(b.getAttribute("data-code")); return; }
+  if (act === "avisos") { enableAlerts(); return; }
+  if (act === "closealert") { var bx = document.getElementById("alerts"); if (bx) bx.innerHTML = ""; setTitleCount(); return; }
+  if (act === "seeord") { var bx2 = document.getElementById("alerts"); if (bx2) bx2.innerHTML = ""; setTitleCount(); tab = "ord"; q = ""; loadOrders(); return; }
   if (act === "tab-fac") { tab = "fac"; if (!ord.loaded) loadOrders(); else render(); return; }
   if (act === "facturar") { fac.ord = b.getAttribute("data-code"); fac.cust = b.getAttribute("data-cust"); tab = "fac"; loadTicket(); return; }
   if (act === "fload") { fac.cust = (document.getElementById("fcust") || {}).value || ""; fac.ord = (document.getElementById("ford") || {}).value || ""; loadTicket(); return; }
@@ -605,7 +700,7 @@ app.addEventListener("click", function (e) {
   }
   if (act === "login") { enter(document.getElementById("slug").value, document.getElementById("pw").value); }
   else if (act === "rmlogo") { cfg.logoData = ""; cfg.removeLogo = true; markDirty(); render(); }
-  else if (act === "logout") { fac = { cust: "", ord: "", data: null, err: "", busy: false, name: "", ruc: "", tel: "", pay: "Efectivo", note: "" }; cfg = null; pw = ""; tab = "cat"; ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {}, pins: {} }; try { sessionStorage.removeItem(PW_KEY); } catch (er) {} render(); }
+  else if (act === "logout") { stopPolling(); fac = { cust: "", ord: "", data: null, err: "", busy: false, name: "", ruc: "", tel: "", pay: "Efectivo", note: "" }; cfg = null; pw = ""; tab = "cat"; ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {}, pins: {} }; try { sessionStorage.removeItem(PW_KEY); } catch (er) {} render(); }
   else if (act === "save") { save(); }
   else if (act === "add") {
     cfg.products.push({ id: nextId(), name: "", desc: "", price: 0, old: 0, offer: "", imgs: [] }); markDirty(); render();
