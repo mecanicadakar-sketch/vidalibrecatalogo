@@ -26,6 +26,28 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true });
     }
 
+    if (b.action === "pending") { // aviso liviano: cuántos pedidos nuevos hay y cuál es el último
+      const [oc] = await redis([["SMEMBERS", ordersSet(slug)]]);
+      const codes = (oc || []).sort((x, y) => codeNum(y) - codeNum(x));
+      const recent = codes.length ? ((await redis([["MGET", ...codes.slice(0, 30).map((c) => ordKey(slug, c))]]))[0] || []).map(parse).filter(Boolean) : [];
+      return res.status(200).json({
+        total: codes.length, latest: codes.length ? codeNum(codes[0]) : 0,
+        nuevos: recent.filter((o) => o.status === "nuevo").length,
+        recent: recent.slice(0, 5).map((o) => ({ code: o.code, total: o.total, name: (o.billing || {}).name || "", status: o.status })),
+      });
+    }
+
+    if (b.action === "invoiced") {
+      const code = String(b.code || "");
+      if (!/^P-\d+$/.test(code)) return res.status(400).json({ error: "Datos inválidos." });
+      const [raw] = await redis([["GET", ordKey(slug, code)]]);
+      const o = parse(raw);
+      if (!o) return res.status(404).json({ error: "No existe ese pedido." });
+      o.invoiced = !!b.done;
+      await redis([["SET", ordKey(slug, code), JSON.stringify(o)]]);
+      return res.status(200).json({ ok: true });
+    }
+
     if (b.action === "ticket") {
       const om = String(b.order || "").trim().match(/^p-?(\d+)$/i);
       const cm = String(b.cust || "").trim().match(/^(clx|c)-?(\d+)$/i);
@@ -41,7 +63,7 @@ module.exports = async (req, res) => {
       if (!o.invoice) { const [n] = await redis([["INCR", seqKey(slug, "inv")]]); o.invoice = { no: pad("T", n), at: Date.now() }; changed = true; }
       if (b.save && b.fix && typeof b.fix === "object") {
         o.invoice.name = clean(b.fix.name, 80); o.invoice.ruc = clean(b.fix.ruc, 30); o.invoice.tel = clean(b.fix.tel, 30);
-        o.invoice.pay = clean(b.fix.pay, 40); o.invoice.note = clean(b.fix.note, 200); changed = true;
+        o.invoice.pay = clean(b.fix.pay, 40); o.invoice.note = clean(b.fix.note, 200); o.invoiced = true; changed = true;
       }
       if (changed) await redis([["SET", ordKey(slug, oc), JSON.stringify(o)]]);
       return res.status(200).json({
