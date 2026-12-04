@@ -225,7 +225,7 @@ function ordList() {
       detail + '<div class="row"><button class="btn ghost small" type="button" data-act="mdeliv" data-code="' + esc(o.code) + '">' + (o.status === "entregado" ? "↩ Quitar entregado" : "✔ Marcar entregado") + '</button></div><div class="row"><button class="btn ghost small" type="button" data-act="toggle" data-code="' + esc(o.code) + '">' + (open ? "Ocultar detalle" : "Ver detalle") + '</button><button class="btn small" type="button" data-act="facturar" data-code="' + esc(o.code) + '" data-cust="' + esc(o.cust) + '">' + (o.invoiced ? "Ver ticket" : "Facturar") + '</button></div><div class="row"><button class="btn ghost danger small" type="button" data-act="delord" data-code="' + esc(o.code) + '">' + (ord.delOrd === o.code ? "Sí, eliminar pedido" : "Eliminar pedido") + "</button>" + (ord.delOrd === o.code ? '<span class="note">Se borra para siempre. <button class="btn ghost small" type="button" data-act="delordno">Cancelar</button></span>' : "") + "</div></article>";
   }).join("");
 }
-var fac = { cust: "", ord: "", data: null, err: "", busy: false, name: "", ruc: "", tel: "", pay: "Efectivo", note: "" };
+var fac = { filterCust: "", cust: "", ord: "", data: null, err: "", busy: false, name: "", ruc: "", tel: "", pay: "Efectivo", note: "" };
 function facMoney(n) { return fmtMoney(n); }
 function ticketRows() {
   var d = fac.data; return d ? (d.order.items || []) : [];
@@ -254,16 +254,23 @@ function ticketText() {
   L.push(""); L.push("¡Gracias por tu compra!");
   return L.join("\n");
 }
+function normCust(v) { var m = String(v || "").trim().match(/^(clx|c)-?(\d+)$/i); return m ? (m[1].toLowerCase() === "clx" ? "CLX-" + m[2] : "C-" + ("0000" + m[2]).slice(-4)) : String(v || "").trim().toUpperCase(); }
 function invoicedList() {
-  var list = ord.orders.filter(function (o) { return o.invoiced; });
+  var all = ord.orders.filter(function (o) { return o.invoiced; });
+  var list = fac.filterCust ? all.filter(function (o) { return normCust(o.cust) === fac.filterCust; }) : all;
+  if (fac.filterCust) {
+    var head = '<section class="card"><h2>Facturados a ' + esc(fac.filterCust) + " (" + list.length + ')</h2>' + (list.length ? "" : '<p class="note">Ese cliente no tiene pedidos facturados.</p>') + '<button class="btn ghost small" type="button" data-act="fall">Ver todos los facturados</button></section>';
+    return head + list.map(invoicedCard).join("");
+  }
   if (!list.length) return '<section class="card"><h2>Pedidos facturados</h2><p class="note">Todavía no hay pedidos facturados. En la pestaña <b>Pedidos</b> tocá <b>Facturar</b> en un pedido: queda facturado y aparece acá.</p></section>';
-  return '<section class="card"><h2>Pedidos facturados (' + list.length + ')</h2></section>' + list.map(function (o) {
+  return '<section class="card"><h2>Pedidos facturados (' + list.length + ')</h2></section>' + list.map(invoicedCard).join("");
+}
+function invoicedCard(o) {
     var b = o.billing || {}, iv = o.invoice || {};
     return '<article class="card"><div class="edhead"><h2>' + esc(o.code) + '</h2><span class="note">' + esc(fmtDate(iv.at || o.created)) + "</span></div>" +
       "<div><b>" + esc(o.cust) + "</b> · " + esc(iv.name || b.name || "") + "</div>" +
       "<div><b>" + fmtMoney(o.total) + '</b> · <span class="pill ok">Facturado' + (iv.no ? " " + esc(iv.no) : "") + "</span></div>" +
       '<div class="row"><button class="btn small" type="button" data-act="facturar" data-code="' + esc(o.code) + '" data-cust="' + esc(o.cust) + '">Ver ticket</button></div></article>';
-  }).join("");
 }
 function facHtml() {
   var h = "";
@@ -278,17 +285,17 @@ function facHtml() {
       '<button class="btn ghost small" type="button" data-act="fclose">← Volver a pedidos</button>' +
       '<p class="status" id="fstatus" role="status"></p></section>';
   }
-  h += '<section class="card"><h2>Buscar ticket por código</h2><p class="note">Escribí el código del cliente y el del pedido para abrir su ticket.</p>' +
+  h += '<section class="card"><h2>Buscar ticket por código</h2><p class="note">Buscá por <b>código de pedido</b> (abre su ticket) o por <b>código de cliente</b> (muestra los tickets facturados a ese cliente). Con uno solo alcanza.</p>' +
     '<label class="f" for="fcust">Código de cliente<input type="text" id="fcust" autocomplete="off" autocapitalize="characters" value="' + esc(fac.cust) + '" placeholder="Ej: CLX-24523"></label>' +
     '<label class="f" for="ford">Código de pedido<input type="text" id="ford" autocomplete="off" autocapitalize="characters" value="' + esc(fac.ord) + '" placeholder="Ej: P-0001"></label>' +
-    '<button class="btn small" type="button" data-act="fload">' + (fac.busy ? "Cargando…" : "Abrir pedido") + "</button>" +
+    '<button class="btn small" type="button" data-act="fload">' + (fac.busy ? "Buscando…" : "Buscar") + "</button>" +
     (fac.err ? '<p class="status bad" role="status">' + esc(fac.err) + "</p>" : "") + "</section>";
   return h + invoicedList();
 }
-async function loadTicket() {
+async function loadTicket(lookup) {
   fac.busy = true; fac.err = ""; fac.data = null; render();
   try {
-    var d = await oapi({ action: "ticket", cust: fac.cust, order: fac.ord });
+    var d = await oapi({ action: "ticket", cust: fac.cust, order: fac.ord, lookup: !!lookup });
     if (!d || !d.order || !d.invoice || !d.customer || !d.biz) throw new Error("El servidor todavía no tiene la versión nueva. Subí también api/orders.js, api/save.js y api/_lib.js a GitHub y esperá que Vercel termine de publicar.");
     fac.data = d; fac.cust = d.customer.code; fac.ord = d.order.code;
     var bl = d.order.billing || {}, iv = d.invoice;
@@ -725,8 +732,13 @@ document.addEventListener("click", function (e) {
   if (act === "closealert") { var bx = document.getElementById("alerts"); if (bx) bx.innerHTML = ""; setTitleCount(); return; }
   if (act === "seeord") { var bx2 = document.getElementById("alerts"); if (bx2) bx2.innerHTML = ""; setTitleCount(); tab = "ord"; q = ""; loadOrders(); return; }
   if (act === "tab-fac") { tab = "fac"; if (!ord.loaded) loadOrders(); else render(); return; }
-  if (act === "facturar") { fac.ord = b.getAttribute("data-code"); fac.cust = b.getAttribute("data-cust"); tab = "fac"; loadTicket(); return; }
-  if (act === "fload") { fac.cust = (document.getElementById("fcust") || {}).value || ""; fac.ord = (document.getElementById("ford") || {}).value || ""; loadTicket(); return; }
+  if (act === "facturar") { fac.filterCust = ""; fac.ord = b.getAttribute("data-code"); fac.cust = b.getAttribute("data-cust"); tab = "fac"; loadTicket(); return; }
+  if (act === "fload") { fac.cust = (document.getElementById("fcust") || {}).value || ""; fac.ord = (document.getElementById("ford") || {}).value || "";
+    fac.err = ""; fac.filterCust = "";
+    if (fac.ord.trim()) { loadTicket(true); return; }
+    if (fac.cust.trim()) { fac.filterCust = normCust(fac.cust); fac.data = null; render(); return; }
+    fac.err = "Escribí un código de pedido o de cliente."; render(); return; }
+  if (act === "fall") { fac.filterCust = ""; fac.cust = ""; fac.ord = ""; render(); return; }
   if (act === "fmark") { facMark(); return; }
   if (act === "fclose") { fac.data = null; fac.err = ""; tab = "ord"; render(); return; }
   if (act === "fwa") { facSend(); return; }
