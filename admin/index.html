@@ -97,6 +97,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 </style></head>
 <body>
 <div id="app" class="wrap"></div>
+<script src="/report.js"></script>
 <script>
 var app = document.getElementById("app");
 var PW_KEY = "vl-admin-pw", SLUG_KEY = "vl-admin-slug";
@@ -184,13 +185,32 @@ function fmtMoney(n) { return (cfg.currency || "Gs.") + " " + String(Math.round(
 function fmtDate(ts) { try { return new Date(ts).toLocaleString("es-PY", { dateStyle: "short", timeStyle: "short" }); } catch (e) { return ""; } }
 var STATUS = [["nuevo", "Nuevo"], ["preparando", "Preparando"], ["entregado", "Entregado"], ["cancelado", "Cancelado"]];
 function matches(o, text) { var s = text.toLowerCase().trim(); return !s || JSON.stringify(o).toLowerCase().indexOf(s) > -1; }
-function ordList() {
-  var list = ord.orders.filter(function (o) {
+function ordFiltered() {
+  return ord.orders.filter(function (o) {
     if (ord.filter === "nuevo" && o.status !== "nuevo") return false;
     if (ord.filter === "porfact" && (o.invoiced || o.status === "cancelado")) return false;
     if (ord.filter === "porent" && (o.status === "entregado" || o.status === "cancelado")) return false;
     return matches({ c: o.code, k: o.cust, b: o.billing }, q);
   });
+}
+function ordReport() {
+  var list = ordFiltered(), tot = 0;
+  var lab = { nuevo: "Nuevo", preparando: "Preparando", entregado: "Entregado", cancelado: "Cancelado" };
+  var filt = { nuevo: "solo nuevos", porfact: "pendientes de facturar", porent: "pendientes de entregar" }[ord.filter || ""];
+  return {
+    shop: cfg.name, title: "Lista de pedidos", filename: "pedidos-" + slug + ".pdf",
+    subtitle: "Generado el " + fmtDate(Date.now()) + " · " + list.length + (list.length === 1 ? " pedido" : " pedidos") + (filt ? " (" + filt + ")" : "") + (q ? ' · búsqueda "' + q + '"' : ""),
+    orders: list.map(function (o) {
+      var b = o.billing || {}; if (o.status !== "cancelado") tot += o.total || 0;
+      return { head: o.code, date: fmtDate(o.created), status: (lab[o.status] || o.status) + " · " + (o.invoiced ? "Facturado" + (o.invoice ? " " + o.invoice.no : "") : "Sin facturar"),
+        who: o.cust + " · " + (b.name || "") + (b.ruc ? " · RUC " + b.ruc : "") + (b.tel ? " · Tel " + b.tel : ""),
+        lines: (o.items || []).map(function (i) { return i.qty + " x " + i.name + " — " + fmtMoney(i.price * i.qty); }), total: fmtMoney(o.total), note: o.notes ? "Nota: " + o.notes : "" };
+    }),
+    grand: list.length ? fmtMoney(tot) : "", grandLabel: "Total (sin pedidos cancelados)"
+  };
+}
+function ordList() {
+  var list = ordFiltered();
   if (!list.length) return '<p class="note">' + (ord.orders.length ? "No hay pedidos con esa búsqueda." : "Todavía no hay pedidos. Cuando un cliente envíe uno, aparece acá con su código.") + "</p>";
   return list.map(function (o) {
     var n = (o.items || []).reduce(function (s, i) { return s + i.qty; }, 0), b = o.billing || {}, open = openOrder === o.code;
@@ -202,7 +222,7 @@ function ordList() {
       "<div><b>" + fmtMoney(o.total) + "</b> · " + n + (n === 1 ? " unidad" : " unidades") + "</div>" +
       '<label class="f" for="st' + esc(o.code) + '">Estado<select id="st' + esc(o.code) + '" data-ostatus="' + esc(o.code) + '">' + STATUS.map(function (s) { return '<option value="' + s[0] + '"' + (o.status === s[0] ? " selected" : "") + ">" + s[1] + "</option>"; }).join("") + "</select></label>" +
       '<div class="row">' + (o.invoiced ? '<span class="pill ok">Facturado' + (o.invoice ? " · " + esc(o.invoice.no) : "") + "</span>" : '<span class="pill">Sin facturar</span>') + (o.status === "entregado" ? '<span class="pill ok">Entregado</span>' : o.status === "cancelado" ? '<span class="pill">Cancelado</span>' : '<span class="pill">' + (o.status === "preparando" ? "Preparando" : "Nuevo") + "</span>") + "</div>" +
-      detail + '<div class="row"><button class="btn ghost small" type="button" data-act="mdeliv" data-code="' + esc(o.code) + '">' + (o.status === "entregado" ? "↩ Quitar entregado" : "✔ Marcar entregado") + '</button><button class="btn ghost small" type="button" data-act="minv" data-code="' + esc(o.code) + '">' + (o.invoiced ? "↩ Quitar facturado" : "✔ Marcar facturado") + '</button></div><div class="row"><button class="btn ghost small" type="button" data-act="toggle" data-code="' + esc(o.code) + '">' + (open ? "Ocultar detalle" : "Ver detalle") + '</button><button class="btn small" type="button" data-act="facturar" data-code="' + esc(o.code) + '" data-cust="' + esc(o.cust) + '">' + (o.invoice ? "Ver ticket" : "Facturar") + "</button></div></article>";
+      detail + '<div class="row"><button class="btn ghost small" type="button" data-act="mdeliv" data-code="' + esc(o.code) + '">' + (o.status === "entregado" ? "↩ Quitar entregado" : "✔ Marcar entregado") + '</button><button class="btn ghost small" type="button" data-act="minv" data-code="' + esc(o.code) + '">' + (o.invoiced ? "↩ Quitar facturado" : "✔ Marcar facturado") + '</button></div><div class="row"><button class="btn ghost small" type="button" data-act="toggle" data-code="' + esc(o.code) + '">' + (open ? "Ocultar detalle" : "Ver detalle") + '</button><button class="btn small" type="button" data-act="facturar" data-code="' + esc(o.code) + '" data-cust="' + esc(o.cust) + '">' + (o.invoice ? "Ver ticket" : "Facturar") + '</button></div><div class="row"><button class="btn ghost danger small" type="button" data-act="delord" data-code="' + esc(o.code) + '">' + (ord.delOrd === o.code ? "Sí, eliminar pedido" : "Eliminar pedido") + "</button>" + (ord.delOrd === o.code ? '<span class="note">Se borra para siempre. <button class="btn ghost small" type="button" data-act="delordno">Cancelar</button></span>' : "") + "</div></article>";
   }).join("");
 }
 var fac = { cust: "", ord: "", data: null, err: "", busy: false, name: "", ruc: "", tel: "", pay: "Efectivo", note: "" };
@@ -320,7 +340,8 @@ function ordersHtml(which) {
   else h += '<p class="note">' + (which === "ord" ? ord.totals.orders || 0 : ord.totals.customers || 0) + " en total. Se muestran los más recientes.</p>" +
     '<label class="f" for="q">Buscar<input type="search" id="q" value="' + esc(q) + '" placeholder="Código, nombre o RUC"></label>' +
     (which === "ord" ? '<label class="f" for="ofilter">Mostrar<select id="ofilter" data-ofilter="1">' + [["", "Todos los pedidos"], ["nuevo", "Solo nuevos"], ["porfact", "Pendientes de facturar"], ["porent", "Pendientes de entregar"]].map(function (f) { return '<option value="' + f[0] + '"' + ((ord.filter || "") === f[0] ? " selected" : "") + ">" + f[1] + "</option>"; }).join("") + "</select></label>" : "") +
-    '<div class="row"><button class="btn ghost small" type="button" data-act="reload">Actualizar</button><button class="btn ghost small" type="button" data-act="' + (which === "ord" ? "csvo" : "csvc") + '">Descargar para Excel (CSV)</button></div>';
+    '<div class="row"><button class="btn ghost small" type="button" data-act="reload">Actualizar</button><button class="btn ghost small" type="button" data-act="' + (which === "ord" ? "csvo" : "csvc") + '">Descargar para Excel (CSV)</button></div>' +
+    (which === "ord" ? '<div class="row"><button class="btn ghost small" type="button" data-act="oprint">🖨 Imprimir lista</button><button class="btn ghost small" type="button" data-act="opdf">⬇ Descargar PDF</button></div><p class="status" id="rstatus" role="status"></p>' : "");
   if (which === "cust" && !ord.loading) {
     h += '<h2 style="margin-top:6px">Nuevo cliente</h2><p class="note">Creá un cliente' + (cfg.portal ? ' y su clave para que entre a "Soy cliente: ver mis pedidos"' : "") + '.</p>' +
       '<label class="f" for="ncName">Nombre o razón social *<input type="text" id="ncName" autocomplete="off"></label>' +
@@ -453,6 +474,16 @@ async function setStatus(code, status) {
     ord.orders.forEach(function (o) { if (o.code === code) o.status = status; }); ord.err = "";
     pollOrders();
   } catch (e) { ord.err = e.message; render(); }
+}
+async function deleteOrder(code) {
+  if (ord.delOrd !== code) { ord.delOrd = code; var r = document.getElementById("res"); if (r) r.innerHTML = ordList(); return; }
+  try {
+    await oapi({ action: "delorder", code: code });
+    ord.orders = ord.orders.filter(function (o) { return o.code !== code; }); ord.delOrd = ""; ord.err = "";
+    if (openOrder === code) openOrder = "";
+    pollOrders();
+  } catch (e) { ord.err = e.message; }
+  render();
 }
 async function toggleDelivered(code) {
   var o = ord.orders.filter(function (x) { return x.code === code; })[0]; if (!o) return;
@@ -666,6 +697,10 @@ document.addEventListener("click", function (e) {
   var b = e.target.closest("[data-act]"); if (!b) return;
   var act = b.getAttribute("data-act"), pid = b.getAttribute("data-pid");
   if (act === "tab-cat") { tab = "cat"; render(); return; }
+  if (act === "oprint") { VLReport.print(ordReport()); return; }
+  if (act === "opdf") { var rs = document.getElementById("rstatus"); if (rs) rs.textContent = "Generando PDF…"; VLReport.pdf(ordReport(), function (er) { var r2 = document.getElementById("rstatus"); if (r2) { r2.textContent = er ? er.message : "PDF descargado."; r2.className = "status " + (er ? "bad" : "ok"); } }); return; }
+  if (act === "delord") { deleteOrder(b.getAttribute("data-code")); return; }
+  if (act === "delordno") { ord.delOrd = ""; var r3 = document.getElementById("res"); if (r3) r3.innerHTML = ordList(); return; }
   if (act === "mdeliv") { toggleDelivered(b.getAttribute("data-code")); return; }
   if (act === "minv") { toggleInvoiced(b.getAttribute("data-code")); return; }
   if (act === "avisos") { enableAlerts(); return; }
