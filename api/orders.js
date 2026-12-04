@@ -76,7 +76,7 @@ module.exports = async (req, res) => {
       if (o.cust !== cc) return res.status(400).json({ error: "El pedido " + oc + " no pertenece al cliente " + cc + "." });
       const cu = parse(craw) || {};
       let changed = false;
-      if (!o.invoice) { const [n] = await redis([["INCR", seqKey(slug, "inv")]]); o.invoice = { no: pad("T", n), at: Date.now() }; changed = true; }
+      if (!o.invoice) { const [n] = await redis([["INCR", seqKey(slug, "inv")]]); o.invoice = { no: pad("T", n), at: Date.now() }; o.invoiced = true; changed = true; }
       if (b.save && b.fix && typeof b.fix === "object") {
         o.invoice.name = clean(b.fix.name, 80); o.invoice.ruc = clean(b.fix.ruc, 30); o.invoice.tel = clean(b.fix.tel, 30);
         o.invoice.pay = clean(b.fix.pay, 40); o.invoice.note = clean(b.fix.note, 200); o.invoiced = true; changed = true;
