@@ -43,12 +43,15 @@ a.home{color:var(--accent);font-weight:600;font-size:.9rem}
 
 <section id="view" hidden>
   <div class="card"><div class="row"><h2 id="who"></h2><button class="btn ghost" type="button" id="out" style="padding:8px 12px">Salir</button></div><div class="me" id="me"></div></div>
+  <div class="row" style="margin-top:14px;gap:8px"><button class="btn ghost" type="button" id="prn" style="flex:1">🖨 Imprimir</button><button class="btn ghost" type="button" id="pdf" style="flex:1">⬇ Descargar PDF</button></div>
+  <p class="note" id="rst" role="status"></p>
   <div id="orders" style="display:flex;flex-direction:column;gap:14px;margin-top:14px"></div>
   <a class="btn" id="wa" target="_blank" rel="noopener" style="margin-top:14px" hidden>Escribir al comercio por WhatsApp</a>
   <a class="btn ghost" id="cat" style="margin-top:2px">Ver el catálogo</a>
 </section>
 <a class="home" href="/">← Volver al inicio</a>
 </main>
+<script src="/report.js"></script>
 <script>
 var LABEL = { nuevo: "Recibido", preparando: "En preparación", entregado: "Entregado", cancelado: "Cancelado" };
 var $ = function (id) { return document.getElementById(id); };
@@ -85,7 +88,21 @@ async function enter(slug, code, pin) {
   } catch (e) { $("err").textContent = e.message; $("err").hidden = false; }
   btn.disabled = false; btn.textContent = "Ver mis pedidos";
 }
+var lastD = null;
+function report() {
+  var d = lastD, s = d.shop, tot = 0;
+  return {
+    shop: s.name, title: "Mis pedidos · " + (d.customer.name || "Cliente") + " (" + d.customer.code + ")", filename: "mis-pedidos-" + d.customer.code + ".pdf",
+    subtitle: "Generado el " + when(Date.now()) + " · " + d.orders.length + (d.orders.length === 1 ? " pedido" : " pedidos"),
+    orders: d.orders.map(function (o) {
+      if (o.status !== "cancelado") tot += o.total || 0;
+      return { head: o.code, date: when(o.created), status: LABEL[o.status] || o.status, lines: (o.items || []).map(function (i) { return i.qty + " x " + i.name + " — " + money(i.price * i.qty, s.currency); }), total: money(o.total, s.currency), note: o.notes ? "Nota: " + o.notes : "" };
+    }),
+    grand: d.orders.length ? money(tot, s.currency) : "", grandLabel: "Total (sin pedidos cancelados)"
+  };
+}
 function show(d) {
+  lastD = d;
   var s = d.shop; theme(s.color);
   $("bn").textContent = s.name; $("bs").textContent = "Mis pedidos"; document.title = "Mis pedidos · " + s.name;
   var b = $("brand"); var old = b.querySelector("img"); if (old) old.remove();
@@ -103,6 +120,11 @@ function show(d) {
   $("cat").href = "/c/" + cur.slug;
   window.scrollTo(0, 0);
 }
+$("prn").addEventListener("click", function () { if (lastD) VLReport.print(report()); });
+$("pdf").addEventListener("click", function () {
+  if (!lastD) return; $("rst").textContent = "Generando PDF…";
+  VLReport.pdf(report(), function (er) { $("rst").textContent = er ? er.message : "PDF descargado."; });
+});
 $("login").addEventListener("submit", function (e) {
   e.preventDefault();
   var slug = slugFrom($("shop").value), code = $("code").value.trim(), pin = $("pin").value.trim();
