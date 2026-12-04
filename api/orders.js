@@ -26,6 +26,22 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true });
     }
 
+    if (b.action === "delorder") {
+      const code = String(b.code || "");
+      if (!/^P-\d+$/.test(code)) return res.status(400).json({ error: "Datos inválidos." });
+      const [raw] = await redis([["GET", ordKey(slug, code)]]);
+      const o = parse(raw);
+      if (!o) return res.status(404).json({ error: "No existe ese pedido." });
+      const cmds = [["DEL", ordKey(slug, code)], ["SREM", ordersSet(slug), code]];
+      if (o.cust) {
+        const [craw] = await redis([["GET", custKey(slug, o.cust)]]);
+        const cu = parse(craw);
+        if (cu) { cu.orders = Math.max(0, (cu.orders || 1) - 1); cmds.push(["SET", custKey(slug, o.cust), JSON.stringify(cu)]); }
+      }
+      await redis(cmds);
+      return res.status(200).json({ ok: true });
+    }
+
     if (b.action === "pending") { // aviso liviano: cuántos pedidos nuevos hay y cuál es el último
       const [oc] = await redis([["SMEMBERS", ordersSet(slug)]]);
       const codes = (oc || []).sort((x, y) => codeNum(y) - codeNum(x));
