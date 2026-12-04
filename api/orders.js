@@ -67,13 +67,18 @@ module.exports = async (req, res) => {
     if (b.action === "ticket") {
       const om = String(b.order || "").trim().match(/^p-?(\d+)$/i);
       const cm = String(b.cust || "").trim().match(/^(clx|c)-?(\d+)$/i);
-      if (!om || !cm) return res.status(400).json({ error: "Escribí el código de cliente (CLX-24523) y el de pedido (P-0001)." });
+      if (!om) return res.status(400).json({ error: "Escribí el código de pedido (P-0001)." });
       const oc = pad("P", parseInt(om[1], 10));
-      const cc = cm[1].toLowerCase() === "clx" ? "CLX-" + cm[2] : pad("C", parseInt(cm[2], 10));
-      const [oraw, craw] = await redis([["GET", ordKey(slug, oc)], ["GET", custKey(slug, cc)]]);
+      const [oraw] = await redis([["GET", ordKey(slug, oc)]]);
       const o = parse(oraw);
       if (!o) return res.status(404).json({ error: "No existe el pedido " + oc + "." });
-      if (o.cust !== cc) return res.status(400).json({ error: "El pedido " + oc + " no pertenece al cliente " + cc + "." });
+      const cc = o.cust;
+      if (cm) {
+        const given = cm[1].toLowerCase() === "clx" ? "CLX-" + cm[2] : pad("C", parseInt(cm[2], 10));
+        if (given !== cc) return res.status(400).json({ error: "El pedido " + oc + " no pertenece al cliente " + given + "." });
+      }
+      if (b.lookup && !o.invoice) return res.status(400).json({ error: "El pedido " + oc + " todavía no está facturado. Para facturarlo tocá Facturar en la pestaña Pedidos." });
+      const [craw] = await redis([["GET", custKey(slug, cc)]]);
       const cu = parse(craw) || {};
       let changed = false;
       if (!o.invoice) { const [n] = await redis([["INCR", seqKey(slug, "inv")]]); o.invoice = { no: pad("T", n), at: Date.now() }; o.invoiced = true; changed = true; }
