@@ -151,6 +151,14 @@ textarea { resize: vertical; }
 .note { color: var(--muted); font-size: .8rem; margin: 0; }
 .fh { font-family: var(--font-display); font-size: 1rem; margin: 6px 0 0; }
 input[aria-invalid="true"] { border-color: var(--danger); }
+.warnbox { background: #fff4e0; color: #7a4300; border: 2px solid #f0a020; border-radius: 12px; padding: 12px 14px; font-size: .92rem; line-height: 1.45; }
+.btn.wa { background: #1fa855; color: #fff; font-size: 1.05rem; min-height: 52px; }
+.modalbg { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.modalbg[hidden] { display: none; }
+.modal { background: var(--card, #fff); color: var(--fg, #111); border-radius: 16px; padding: 22px 20px; max-width: 380px; width: 100%; display: flex; flex-direction: column; gap: 10px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
+.modal h3 { margin: 0; font-size: 1.25rem; }
+.modal p { margin: 0; }
+.modal .bell { font-size: 2.6rem; line-height: 1; }
 .toast.bad { color: var(--danger); }
 .toast { color: var(--accent); font-weight: 600; font-size: .85rem; min-height: 1.2em; margin: 0; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -217,18 +225,27 @@ input[aria-invalid="true"] { border-color: var(--danger); }
     <label class="f" for="notas">Notas para el pedido (opcional)<textarea id="notas" rows="2" placeholder="Horario de entrega, forma de pago..."></textarea></label>
     <label class="f" for="preview">Mensaje que se enviará<textarea id="preview" rows="9" readonly></textarea></label>
     <div class="actions">
-      <button class="btn" type="button" id="submit" data-act="submit">Enviar pedido</button>
+      <button class="btn" type="button" id="submit" data-act="submit">Confirmar pedido (paso 1 de 2)</button>
     </div>
+    <p class="note" style="font-weight:600">Todavía no se envía: en el paso 2 vas a mandar el pedido por WhatsApp.</p>
     <p class="toast" id="toast" role="status"></p>
     <a class="btn ghost" id="plain" href="#" target="_blank" rel="noopener" hidden>Enviar por WhatsApp sin código</a>
     <p class="note" id="sheetNote"></p>
     </div>
+    <div id="waModal" class="modalbg" hidden role="dialog" aria-modal="true" aria-labelledby="wmT">
+      <div class="modal"><div class="bell">⚠</div><h3 id="wmT">¡Falta un paso!</h3>
+        <p>Tu pedido <b id="wmCode"></b> todavía <b>no fue enviado</b>. Quedará realizado cuando lo envíes por WhatsApp.</p>
+        <p class="note">Tocá el botón y, en WhatsApp, presioná <b>Enviar ▶</b>.</p>
+        <a class="btn wa" id="waBtn2" href="#" target="_blank" rel="noopener" data-act="wasent">📲 Enviar por WhatsApp</a>
+        <button class="btn ghost" type="button" data-act="wmclose">Entendido</button></div>
+    </div>
     <div id="doneBox" hidden>
-      <h4 class="fh">¡Pedido registrado!</h4>
+      <h4 class="fh">Paso 2 de 2: enviá tu pedido por WhatsApp</h4>
+      <div class="warnbox" role="alert"><b>⚠ Tu pedido todavía NO fue enviado al comercio.</b><br>Quedará realizado cuando lo envíes por WhatsApp: tocá el botón verde y, dentro de WhatsApp, presioná <b>Enviar ▶</b>.</div>
       <div class="codes"><div><small>Código de pedido</small><b id="oc"></b></div><div><small>Código de cliente</small><b id="cc"></b></div></div>
-      <p class="note">Guardá estos códigos. Para ver tus pedidos en línea, pedile al comercio tus datos de acceso. Tocá el botón para enviar tu pedido por WhatsApp. Es el último paso.</p>
+      <p class="note">Guardá estos códigos. Para ver tus pedidos en línea, pedile al comercio tus datos de acceso.</p>
       <div class="actions">
-        <a class="btn" id="waBtn" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+        <a class="btn wa" id="waBtn" href="#" target="_blank" rel="noopener" data-act="wasent">📲 Enviar por WhatsApp (último paso)</a>
         <button class="btn ghost" type="button" data-act="copy">Copiar mensaje</button>
       </div>
       <p class="toast" id="toast2" role="status"></p>
@@ -283,7 +300,7 @@ function applyBrand() {
   document.getElementById("billBox").style.display = bill ? "contents" : "none";
   document.getElementById("fh").textContent = bill ? "Datos para la factura" : "Tus datos";
   document.getElementById("lblName").textContent = bill ? "Nombre o razón social *" : "Tu nombre (opcional)";
-  document.getElementById("sheetNote").textContent = (bill ? "Los campos con * son obligatorios para la factura. " : "") + "Se abre WhatsApp con el pedido listo para enviar. Si no se abre, copiá el pedido y pegalo en el chat.";
+  document.getElementById("sheetNote").textContent = (bill ? "Los campos con * son obligatorios para la factura. " : "") + "Paso 1: se guardan tus datos. Paso 2: enviás el pedido por WhatsApp; hasta entonces el comercio no lo recibe.";
 }
 
 /* ===== Productos ===== */
@@ -451,7 +468,9 @@ async function submitOrder() {
     finalMsg = orderMessage({ order: d.orderCode, customer: d.customerCode, total: d.total });
     document.getElementById("oc").textContent = d.orderCode;
     document.getElementById("cc").textContent = d.customerCode;
-    document.getElementById("waBtn").href = "https://wa.me/" + digits(D.admin) + "?text=" + encodeURIComponent(finalMsg);
+    var wl = "https://wa.me/" + digits(D.admin) + "?text=" + encodeURIComponent(finalMsg);
+    document.getElementById("waBtn").href = wl; document.getElementById("waBtn2").href = wl;
+    document.getElementById("wmCode").textContent = d.orderCode; document.getElementById("waModal").hidden = false;
     document.getElementById("toast2").textContent = "";
     document.getElementById("formBox").hidden = true; document.getElementById("doneBox").hidden = false;
     document.getElementById("sheetTitle").scrollIntoView({ block: "start" });
@@ -459,8 +478,14 @@ async function submitOrder() {
     toast.textContent = (e && e.message ? e.message : "No se pudo registrar el pedido.") + " Podés enviarlo igual por WhatsApp, sin código.";
     toast.className = "toast bad"; plain.hidden = false; buildSheet();
   }
-  btn.disabled = false; btn.textContent = "Enviar pedido";
+  btn.disabled = false; btn.textContent = "Confirmar pedido (paso 1 de 2)";
 }
+document.addEventListener("click", function (e) {
+  var b = e.target.closest && e.target.closest("[data-act]"); if (!b) return;
+  var act = b.getAttribute("data-act");
+  if (act === "wmclose") document.getElementById("waModal").hidden = true;
+  if (act === "wasent") { document.getElementById("waModal").hidden = true; var t2 = document.getElementById("toast2"); t2.textContent = "Si se abrió WhatsApp, acordate de tocar Enviar ▶ dentro del chat. Sin eso el comercio no recibe el pedido."; }
+}, true);
 document.addEventListener("change", function (e) {
   var id = e.target.getAttribute && e.target.getAttribute("data-id");
   if (!id || e.target.type !== "checkbox") return;
