@@ -34,9 +34,32 @@ li.no{color:var(--muted);opacity:.75}li.no::before{content:"✕";background:var(
 .terms{text-align:center;font-weight:600;font-size:.9rem;margin:14px 0 0}.terms a{color:var(--green);text-decoration:underline}
 a.back{display:inline-block;margin-top:18px;color:var(--green);font-weight:600}
 @media (max-width:520px){.who{grid-template-columns:1fr}}
+.benef{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:26px;align-items:center;background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--orange);border-radius:20px;padding:22px;margin:0 0 26px}
+.benef img{width:100%;height:auto;border-radius:14px;display:block;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.benef h2{font:700 1.4rem/1.2 var(--font-display);margin:0 0 6px;text-wrap:balance}
+.benef p{color:var(--muted);margin:0 0 12px}
+.benef ul{flex:none;gap:10px}
+.benef li b{font-weight:600}
+@media (max-width:720px){.benef{grid-template-columns:1fr;padding:16px}.benef img{max-width:340px;margin:0 auto}}
 </style></head>
 <body><main>
 <header><img src="/img/logo.png" alt="Vida Libre Catálogo" width="110" height="108"><h1>Adquirí la app para tu negocio</h1><p class="lead">Elegí tu plan y te escribimos por WhatsApp para dejar tu catálogo funcionando.</p></header>
+
+<section class="benef" aria-label="Beneficios de la app">
+  <img src="/planes/flyer.jpg" alt="Vida Libre Catálogo: descubrí nuestros productos desde tu celular y comprá fácil y rápido por WhatsApp" width="1024" height="1536" loading="lazy">
+  <div>
+    <h2>Tu catálogo en el celular de tus clientes</h2>
+    <p>Mostrá tus productos con fotos y precios, y recibí los pedidos directo en tu WhatsApp.</p>
+    <ul>
+      <li><span><b>Enlace propio</b> con el nombre de tu negocio: lo compartís por WhatsApp, redes o código QR.</span></li>
+      <li><span><b>Pedidos ordenados:</b> cada pedido llega con su código y los datos del cliente.</span></li>
+      <li><span><b>Clientes registrados:</b> con su código de cliente no vuelven a cargar sus datos.</span></li>
+      <li><span><b>Facturación fácil:</b> generá el ticket con tus datos y los del cliente y enviáselo por WhatsApp.</span></li>
+      <li><span><b>Avisos de pedidos nuevos</b> en tu panel, con sonido.</span></li>
+      <li><span><b>Listas para imprimir o PDF</b> y control de pedidos entregados y facturados.</span></li>
+    </ul>
+  </div>
+</section>
 
 <div class="who">
   <label>Tu nombre (opcional)<input id="nom" autocomplete="name" maxlength="60"></label>
