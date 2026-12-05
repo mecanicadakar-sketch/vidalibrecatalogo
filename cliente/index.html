@@ -40,7 +40,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--orange,#f26200);outli
   <h2>Ingresá con tus datos de acceso</h2>
   <label id="shopRow">Comercio (el nombre que aparece en el enlace del catálogo)<input id="shop" placeholder="ejemplo: vida-libre" autocapitalize="none" spellcheck="false"></label>
   <label>Usuario (tu código de cliente)<input id="code" name="cliente-codigo" placeholder="CLX-24523" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
-  <label>Clave de acceso<input id="pin" name="cliente-clave" type="password" placeholder="Tu clave" autocomplete="off"></label>
+  <label>Clave de acceso<input id="pin" name="cliente-clave" type="password" placeholder="Tu clave" autocomplete="new-password"></label>
   <p class="bad" id="err" role="alert" hidden></p>
   <button class="btn" type="submit" id="go">Ver mis pedidos</button>
   <p class="note">Tu usuario y tu clave te los entrega el comercio. Si los perdiste o no los tenés, pedíselos por WhatsApp.</p>
@@ -77,8 +77,8 @@ function when(t) { try { return new Date(t).toLocaleString("es-PY", { dateStyle:
 
 var q = new URLSearchParams(location.search), preset = slugFrom(q.get("c"));
 if (preset) { $("shop").value = preset; $("shopRow").hidden = true; }
-else { var last = ls("vl-cli-shop"); if (last) $("shop").value = last; }
-var lc = ls("vl-cli-code"); if (lc) $("code").value = lc;
+
+try { localStorage.removeItem("vl-cli-shop"); localStorage.removeItem("vl-cli-code"); } catch (e) {}
 $("login").addEventListener("input", function () { $("err").hidden = true; });
 
 var cur = { slug: "" };
@@ -88,7 +88,7 @@ async function enter(slug, code, pin) {
     var r = await fetch("/api/cliente", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ c: slug, code: code, pin: pin }) });
     var d = {}; try { d = await r.json(); } catch (e) {}
     if (!r.ok) throw new Error(d.error || "No se pudo ingresar.");
-    cur.slug = slug; ls("vl-cli-shop", slug); ls("vl-cli-code", code);
+    cur.slug = slug; 
     show(d);
   } catch (e) { $("err").textContent = e.message; $("err").hidden = false; }
   btn.disabled = false; btn.textContent = "Ver mis pedidos";
@@ -138,5 +138,5 @@ $("login").addEventListener("submit", function (e) {
   if (!pin) { $("err").textContent = "Escribí tu clave de acceso."; $("err").hidden = false; return; }
   enter(slug, code, pin);
 });
-$("out").addEventListener("click", function () { location.reload(); });
+$("out").addEventListener("click", function () { $("code").value = ""; $("pin").value = ""; if (!preset) $("shop").value = ""; location.reload(); });
 </script></body></html>
