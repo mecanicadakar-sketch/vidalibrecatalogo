@@ -61,22 +61,22 @@ input:focus,select:focus,textarea:focus{border-color:var(--orange,#f26200);outli
 <body>
 <div id="app" class="wrap"></div>
 <script>
-var app = document.getElementById("app"), KEY = "vl-super-pw";
-var credInfo = null, waLink = "", pw = "", shops = null, msg = "", kind = "", cred = "", editing = "", resetFor = "", delFor = "", busy = false, shown = {};
+var app = document.getElementById("app"), KEY = "vl-super-pw", KEYE = "vl-super-em";
+var credInfo = null, waLink = "", pw = "", em = "", shops = null, msg = "", kind = "", cred = "", editing = "", resetFor = "", delFor = "", busy = false, shown = {};
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 function digits(s) { return String(s || "").replace(/\D/g, ""); }
 function slugify(s) { return String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 31); }
 function genPass() { var c = "abcdefghjkmnpqrstuvwxyz23456789", o = "", a = new Uint32Array(8); crypto.getRandomValues(a); for (var i = 0; i < 8; i++) o += c[a[i] % c.length]; return o; }
 async function call(body) {
-  var r = await fetch("/api/super", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ password: pw }, body)) });
+  var r = await fetch("/api/super", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ email: em, password: pw }, body)) });
   var d = null; try { d = await r.json(); } catch (e) {}
   if (!r.ok) { var e = new Error((d && d.error) || "Error " + r.status); e.status = r.status; throw e; }
   return d;
 }
-async function login(p) {
-  pw = p; msg = "";
-  try { var d = await call({ action: "list" }); shops = d.shops; try { sessionStorage.setItem(KEY, pw); } catch (e) {} }
-  catch (e) { pw = ""; shops = null; msg = e.message; kind = "bad"; try { sessionStorage.removeItem(KEY); } catch (e2) {} }
+async function login(p, mail) {
+  pw = p; em = String(mail || "").trim(); msg = "";
+  try { var d = await call({ action: "list" }); shops = d.shops; try { sessionStorage.setItem(KEY, pw); sessionStorage.setItem(KEYE, em); } catch (e) {} }
+  catch (e) { pw = ""; em = ""; shops = null; msg = e.message; kind = "bad"; try { sessionStorage.removeItem(KEY); sessionStorage.removeItem(KEYE); } catch (e2) {} }
   render();
 }
 function waNumber(t) { var n = digits(t); if (n.charAt(0) === "0") n = "595" + n.slice(1); return n; }
@@ -95,7 +95,7 @@ function openWa(phone, text) {
 }
 function render() {
   if (!shops) {
-    app.innerHTML = '<section class="card login"><h1>Panel del dueño</h1><label class="f" for="mp">Clave maestra<input type="password" id="mp" autocomplete="current-password"></label><p class="status bad" role="status">' + esc(msg) + '</p><button class="btn" type="button" data-act="login">Entrar</button></section>';
+    app.innerHTML = '<section class="card login"><h1>Panel del dueño</h1><label class="f" for="me">Correo del dueño<input type="email" id="me" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label class="f" for="mp">Clave maestra<input type="password" id="mp" autocomplete="current-password"></label><p class="status bad" role="status">' + esc(msg) + '</p><button class="btn" type="button" data-act="login">Entrar</button></section>';
     var m = document.getElementById("mp"); if (m) m.focus(); return;
   }
   var h = '<div class="top"><h1>Mis comercios</h1><button class="btn ghost small" type="button" data-act="logout">Salir</button></div>' +
@@ -142,13 +142,13 @@ app.addEventListener("input", function (e) {
   if (e.target.id === "nn") { var s = document.getElementById("ns"); if (!s.dataset.touched) s.value = slugify(e.target.value); }
   if (e.target.id === "ns") e.target.dataset.touched = "1";
 });
-app.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.id === "mp") login(e.target.value); });
+app.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.target.id === "mp" || e.target.id === "me")) login(document.getElementById("mp").value, document.getElementById("me").value); });
 app.addEventListener("click", async function (e) {
   var b = e.target.closest("[data-act]"); if (!b || busy) return;
   var act = b.getAttribute("data-act"), slug = b.getAttribute("data-slug");
   try {
-    if (act === "login") return login(document.getElementById("mp").value);
-    if (act === "logout") { shown = {}; pw = ""; shops = null; cred = ""; credInfo = null; waLink = ""; try { sessionStorage.removeItem(KEY); } catch (er) {} msg = ""; return render(); }
+    if (act === "login") return login(document.getElementById("mp").value, document.getElementById("me").value);
+    if (act === "logout") { shown = {}; pw = ""; em = ""; shops = null; cred = ""; credInfo = null; waLink = ""; try { sessionStorage.removeItem(KEY); sessionStorage.removeItem(KEYE); } catch (er) {} msg = ""; return render(); }
     if (act === "sendcred" && credInfo) {
       var cs = shops.filter(function (x) { return x.slug === credInfo.slug; })[0];
       if (cs) openWa(document.getElementById("credtel").value, shopMsg(cs, credInfo.pw));
@@ -199,6 +199,6 @@ app.addEventListener("click", async function (e) {
   }
   busy = false; render();
 });
-(function () { var s = ""; try { s = sessionStorage.getItem(KEY) || ""; } catch (e) {} if (s) login(s); else render(); })();
+(function () { var s = "", m = ""; try { s = sessionStorage.getItem(KEY) || ""; m = sessionStorage.getItem(KEYE) || ""; } catch (e) {} if (s) login(s, m); else render(); })();
 </script>
 </body></html>
