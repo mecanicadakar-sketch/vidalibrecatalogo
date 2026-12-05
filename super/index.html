@@ -50,6 +50,12 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 .clave { margin: 0 0 6px; font-size: 1.05rem; }
 .clave b { font-family: ui-monospace, Menlo, Consolas, monospace; background: var(--accent-soft); padding: 2px 8px; border-radius: 6px; letter-spacing: .04em; user-select: all; }
+
+/* Toque naranja de la marca (bordes de ventanas y foco) */
+.card{border:1.5px solid color-mix(in srgb,var(--orange,#f26200) 55%,var(--line))}
+.top{border-bottom:2px solid var(--orange,#f26200);padding-bottom:10px;margin-bottom:6px}
+label:focus-within{outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--orange,#f26200);outline:2px solid color-mix(in srgb,var(--orange,#f26200) 35%,transparent);outline-offset:0}
 </style></head>
 <body>
 <div id="app" class="wrap"></div>
@@ -74,7 +80,7 @@ async function login(p) {
 }
 function waNumber(t) { var n = digits(t); if (n.charAt(0) === "0") n = "595" + n.slice(1); return n; }
 function shopMsg(s, clave) {
-  return "¡Hola! Te compartimos los datos de acceso de *" + s.name + "*:\n\nCatálogo para tus clientes: " + location.origin + "/c/" + s.slug +
+  return "¡Hola! Te compartimos los datos de acceso de *" + s.name + "*:\n\nCatálogo para tus clientes: " + location.origin + "/c/" + (s.link || s.slug) +
     "\nPanel de administración: " + location.origin + "/admin\nUsuario (N.º de comercio): " + (s.num || "") + "\nClave de acceso: " + (clave || "la que definiste vos") +
     "\n\nEntrá al panel, cargá tus productos y tocá *Guardar y publicar*. Cualquier consulta, escribinos.";
 }
@@ -106,7 +112,7 @@ function render() {
   h += '<section class="card"><h2>Comercios (' + shops.length + ")</h2>";
   if (!shops.length) h += '<p class="note">Todavía no creaste ningún comercio.</p>';
   shops.forEach(function (s) {
-    var url = location.origin + "/c/" + s.slug;
+    var url = location.origin + "/c/" + (s.link || s.slug);
     h += '<div class="shop"><div class="head"><b>' + esc(s.name) + '</b><span class="note">' + esc(s.num) + '</span></div>' +
       '<p class="note">Identificador: <b>' + esc(s.slug) + "</b></p>" +
       (s.pw ? '<p class="clave">Clave de acceso: <b>' + esc(s.pw) + "</b></p>" : '<p class="note">Clave de acceso: el gerente ya la cambió por una propia (no se muestra). Con Cambiar clave generás una nueva.</p>') +
