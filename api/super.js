@@ -1,14 +1,14 @@
 // POST /api/super {password, action, ...}: panel del dueño de la app (alta y baja de negocios).
-const { redis, parse, masterOk, encText, decText, checkPw, newShopNum, numKey, PLANS, planOf, hashPw, newSlugOk, slugOf, aliasKey, sendError, KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet } = require("./_lib");
+const { redis, parse, masterOk, ownerOk, encText, decText, checkPw, newShopNum, numKey, PLANS, planOf, hashPw, newSlugOk, slugOf, aliasKey, sendError, KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet } = require("./_lib");
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "Método no permitido." });
   const b = req.body && typeof req.body === "object" ? req.body : {};
-  const ok = masterOk(b.password);
+  const ok = ownerOk(b.email, b.password);
   if (ok === "NO_PASSWORD") return res.status(500).json({ error: "Falta configurar MASTER_PASSWORD en Vercel." });
   if (!ok) {
     await new Promise((r) => setTimeout(r, 700));
-    return res.status(401).json({ error: "Clave incorrecta." });
+    return res.status(401).json({ error: "Correo o clave incorrectos." });
   }
   try {
     const action = b.action;

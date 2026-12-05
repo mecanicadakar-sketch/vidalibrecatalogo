@@ -107,6 +107,15 @@ function masterOk(candidate) {
   if (!real) return "NO_PASSWORD";
   return crypto.timingSafeEqual(sha(candidate || ""), sha(real));
 }
+// Acceso del dueño: clave maestra y, si está definido OWNER_EMAIL en Vercel, también el correo.
+function ownerOk(email, candidate) {
+  const real = process.env.MASTER_PASSWORD;
+  if (!real) return "NO_PASSWORD";
+  const passOk = crypto.timingSafeEqual(sha(candidate || ""), sha(real));
+  const want = String(process.env.OWNER_EMAIL || "").trim().toLowerCase();
+  const mailOk = !want || crypto.timingSafeEqual(sha(String(email || "").trim().toLowerCase()), sha(want));
+  return passOk && mailOk;
+}
 function hashPw(pw) {
   const salt = crypto.randomBytes(16).toString("hex");
   return salt + ":" + crypto.scryptSync(String(pw), salt, 32).toString("hex");
@@ -261,6 +270,6 @@ function sendError(res, e) {
 }
 
 module.exports = {
-  redis, parse, masterOk, hashPw, checkPw, slugOf, newSlugOk, getShop, verifyShop, resolveLogin, resolveSlug, slugify, aliasKey, readCatalog, sendError, encText, decText, newCustCode, newShopNum, numKey, PLANS, planOf,
+  redis, parse, masterOk, ownerOk, hashPw, checkPw, slugOf, newSlugOk, getShop, verifyShop, resolveLogin, resolveSlug, slugify, aliasKey, readCatalog, sendError, encText, decText, newCustCode, newShopNum, numKey, PLANS, planOf,
   KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad, codeNum,
 };
