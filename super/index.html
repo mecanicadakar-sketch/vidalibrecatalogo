@@ -56,12 +56,13 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .top{border-bottom:2px solid var(--orange,#f26200);padding-bottom:10px;margin-bottom:6px}
 label:focus-within{outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--orange,#f26200);outline:2px solid color-mix(in srgb,var(--orange,#f26200) 35%,transparent);outline-offset:0}
-</style><script src="/eye.js" defer></script></head>
+</style><script src="/eye.js" defer></script><style>.planline{margin:6px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.planbadge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.8rem;font-weight:700;background:#fff3e6;color:#9a4a00;border:1px solid #f08a24}.planbadge.plan-gratis{background:#eef0f0;color:#444;border-color:#999}.planbadge.plan-empresario{background:#e3f4ec;color:#0b5a3c;border-color:#0f7a52}@media (prefers-color-scheme:dark){.planbadge{background:#3a2a14;color:#ffc58a}.planbadge.plan-gratis{background:#2b2f2f;color:#ccc}.planbadge.plan-empresario{background:#12372a;color:#9fe0c2}}</style>
+</head>
 <body>
 <div id="app" class="wrap"></div>
 <script>
 var app = document.getElementById("app"), KEY = "vl-super-pw";
-var credInfo = null, waLink = "", pw = "", shops = null, msg = "", kind = "", cred = "", editing = "", resetFor = "", delFor = "", busy = false;
+var credInfo = null, waLink = "", pw = "", shops = null, msg = "", kind = "", cred = "", editing = "", resetFor = "", delFor = "", busy = false, shown = {};
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 function digits(s) { return String(s || "").replace(/\D/g, ""); }
 function slugify(s) { return String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 31); }
@@ -114,17 +115,18 @@ function render() {
   shops.forEach(function (s) {
     var url = location.origin + "/c/" + (s.link || s.slug);
     h += '<div class="shop"><div class="head"><b>' + esc(s.name) + '</b><span class="note">' + esc(s.num) + '</span></div>' +
+      '<p class="planline"><span class="planbadge plan-' + esc(s.plan) + '">' + esc(PLAN_NAMES[s.plan] || s.plan) + '</span> ' + (s.plan === "gratis" ? '<span class="note">Sin portal "Mis pedidos": no se generan claves para sus clientes.</span>' : '<span class="note">Con portal "Mis pedidos" para sus clientes.</span>') + '</p>' +
       '<p class="note">Identificador: <b>' + esc(s.slug) + "</b></p>" +
-      (s.pw ? '<p class="clave">Clave de acceso: <b>' + esc(s.pw) + "</b></p>" : '<p class="note">Clave de acceso: el gerente ya la cambió por una propia (no se muestra). Con Cambiar clave generás una nueva.</p>') +
+      (shown[s.slug] ? '<p class="clave">Usuario: <b>' + esc(s.num || s.slug) + "</b> · Clave de acceso: " + (s.pw ? "<b>" + esc(s.pw) + "</b>" : '<b>la cambió el gerente (no se puede ver)</b>') + "</p>" + (s.pw ? "" : '<p class="note">Si la olvidó, tocá Cambiar clave y generás una nueva.</p>') : "") +
       '<p class="note">Catálogo: <a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(url) + "</a></p>" +
-      '<p class="note">WhatsApp: ' + (s.admin ? "+" + esc(s.admin) : "sin cargar") + " · " + esc((PLAN_NAMES[s.plan] || s.plan)) + "</p>";
+      '<p class="note">WhatsApp: ' + (s.admin ? "+" + esc(s.admin) : "sin cargar") + "</p>";
     if (editing === s.slug) {
       h += '<label class="f" for="en">Nombre<input type="text" id="en" maxlength="60" value="' + esc(s.name) + '"></label><label class="f" for="ew">WhatsApp<input type="tel" id="ew" value="' + esc(s.admin) + '"></label><label class="f" for="epl">Plan<select id="epl">' + planOpts(s.plan) + "</select></label>" +
         '<div class="row"><button class="btn small" type="button" data-act="saveedit" data-slug="' + esc(s.slug) + '">Guardar</button><button class="btn ghost small" type="button" data-act="canceledit">Cancelar</button></div>';
     } else if (resetFor === s.slug) {
       h += '<label class="f" for="rp">Clave nueva<input type="text" id="rp" value="' + genPass() + '"></label><div class="row"><button class="btn small" type="button" data-act="doreset" data-slug="' + esc(s.slug) + '">Cambiar clave</button><button class="btn ghost small" type="button" data-act="cancelreset">Cancelar</button></div>';
     } else {
-      h += '<div class="row"><button class="btn small" type="button" data-act="sendshop" data-slug="' + esc(s.slug) + '">Enviar datos de la empresa</button><button class="btn ghost small" type="button" data-act="edit" data-slug="' + esc(s.slug) + '">Editar</button><button class="btn ghost small" type="button" data-act="reset" data-slug="' + esc(s.slug) + '">Cambiar clave</button>' +
+      h += '<div class="row"><button class="btn small" type="button" data-act="sendshop" data-slug="' + esc(s.slug) + '">Enviar datos de la empresa</button><button class="btn ghost small" type="button" data-act="togglecred" data-slug="' + esc(s.slug) + '">' + (shown[s.slug] ? "Ocultar clave" : "Ver usuario y clave") + '</button><button class="btn ghost small" type="button" data-act="edit" data-slug="' + esc(s.slug) + '">Editar</button><button class="btn ghost small" type="button" data-act="reset" data-slug="' + esc(s.slug) + '">Cambiar clave</button>' +
         '<button class="btn ghost danger small" type="button" data-act="del" data-slug="' + esc(s.slug) + '">' + (delFor === s.slug ? "Sí, eliminar todo" : "Eliminar") + "</button></div>";
       if (delFor === s.slug) h += '<p class="note">Se borran el catálogo, las fotos y el acceso de este comercio. No se puede deshacer.</p>';
     }
@@ -146,7 +148,7 @@ app.addEventListener("click", async function (e) {
   var act = b.getAttribute("data-act"), slug = b.getAttribute("data-slug");
   try {
     if (act === "login") return login(document.getElementById("mp").value);
-    if (act === "logout") { pw = ""; shops = null; cred = ""; credInfo = null; waLink = ""; try { sessionStorage.removeItem(KEY); } catch (er) {} msg = ""; return render(); }
+    if (act === "logout") { shown = {}; pw = ""; shops = null; cred = ""; credInfo = null; waLink = ""; try { sessionStorage.removeItem(KEY); } catch (er) {} msg = ""; return render(); }
     if (act === "sendcred" && credInfo) {
       var cs = shops.filter(function (x) { return x.slug === credInfo.slug; })[0];
       if (cs) openWa(document.getElementById("credtel").value, shopMsg(cs, credInfo.pw));
@@ -160,6 +162,7 @@ app.addEventListener("click", async function (e) {
       return render();
     }
     if (act === "copycred") { var tx = document.getElementById("credtxt").textContent; try { await navigator.clipboard.writeText(tx); say("Datos copiados.", "ok"); } catch (er) { say("Seleccioná el texto y copialo.", ""); } return render(); }
+    if (act === "togglecred") { shown[slug] = !shown[slug]; return render(); }
     if (act === "edit") { editing = slug; resetFor = ""; delFor = ""; return render(); }
     if (act === "canceledit") { editing = ""; return render(); }
     if (act === "reset") { resetFor = slug; editing = ""; delFor = ""; return render(); }
