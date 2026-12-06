@@ -5,10 +5,8 @@ const { redis, parse, verifyAuth, shopKey, hashPw, encText, decText, newCustCode
 const STATUS = ["nuevo", "preparando", "entregado", "cancelado"];
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 const norm = (s) => String(s || "").replace(/[^0-9a-z]/gi, "").toLowerCase();
-const pubStaff = (x) => ({ id: x.id, name: x.name, tel: x.tel || "", user: x.user, perms: x.perms || {}, active: x.active !== false, canView: !!x.pwEnc, created: x.created, commission: Number(x.commission) || 0, fixed: x.fixed || {} });
+const pubStaff = (x) => ({ id: x.id, name: x.name, tel: x.tel || "", user: x.user, perms: x.perms || {}, active: x.active !== false, canView: !!x.pwEnc, created: x.created, commission: Number(x.commission) || 0 });
 const pct = (v) => { const t = String(v == null ? "" : v).replace(",", ".").trim(); if (!t) return 0; const n = Number(t); return isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 100) / 100 : null; };
-// Montos fijos de comisión por unidad: { idProducto: monto }, propios de cada persona.
-const cleanFixed = (src) => { const out = {}; if (src && typeof src === "object") Object.keys(src).slice(0, 2000).forEach((k) => { const n = parseInt(String(src[k] == null ? "" : src[k]).replace(/\D/g, ""), 10) || 0; if (/^\d+$/.test(k) && n > 0 && n <= 999999999) out[k] = n; }); return out; };
 const mapUrl = (s) => (/^https?:\/\//i.test(clean(s, 400)) ? clean(s, 400) : "");
 
 module.exports = async (req, res) => {
@@ -50,15 +48,15 @@ module.exports = async (req, res) => {
         if (!isMgr && o.seller !== staff.id) return;
         const at = (o.invoice && o.invoice.at) || o.created || 0;
         if (at < from || at > to) return;
-        const cur = staffById[o.seller], rate = cur ? Number(cur.commission) || 0 : 0, fixedCom = cur && cur.fixed ? cur.fixed : {};
+        const cur = staffById[o.seller], rate = cur ? Number(cur.commission) || 0 : 0;
         const g = by[o.seller] || (by[o.seller] = { id: o.seller, name: o.sellerName || o.seller, orders: [], total: 0, commission: 0, products: {} });
         let oc = 0;
         (o.items || []).forEach((it) => {
-          const qty = it.qty || 0, amount = (it.price || 0) * qty, fx = Number(fixedCom[String(it.id)]) || 0;
-          const com = fx > 0 ? fx * qty : Math.round(amount * rate / 100);
+          const qty = it.qty || 0, amount = (it.price || 0) * qty;
+          const com = Math.round(amount * rate / 100);
           oc += com;
           const key = String(it.id != null ? it.id : it.name);
-          const pr = g.products[key] || (g.products[key] = { id: it.id, name: it.name, qty: 0, amount: 0, commission: 0, fixed: fx > 0 ? fx : 0 });
+          const pr = g.products[key] || (g.products[key] = { id: it.id, name: it.name, qty: 0, amount: 0, commission: 0 });
           pr.qty += qty; pr.amount += amount; pr.commission += com;
         });
         g.orders.push({ code: o.code, at, total: o.total || 0, commission: oc, cust: o.cust, name: ((o.invoice && o.invoice.name) || (o.billing || {}).name || ""), ticket: o.invoice ? o.invoice.no : "" });
@@ -91,7 +89,7 @@ module.exports = async (req, res) => {
         const seq = (parseInt(shop.staffSeq, 10) || 0) + 1;
         const com = pct(b.commission);
         if (com == null) return res.status(400).json({ error: "La comisión debe ser un porcentaje entre 0 y 100." });
-        const rec = { id: "V" + seq, name, tel, user, commission: com, fixed: cleanFixed(b.fixed), pw: hashPw(pin), pwEnc: encText(pin), perms: perms(b.perms), active: true, created: Date.now() };
+        const rec = { id: "V" + seq, name, tel, user, commission: com, pw: hashPw(pin), pwEnc: encText(pin), perms: perms(b.perms), active: true, created: Date.now() };
         await save(list.concat(rec), { staffSeq: seq });
         return res.status(200).json({ id: rec.id, user, pin });
       }
@@ -112,7 +110,7 @@ module.exports = async (req, res) => {
       if (name.length < 2) return res.status(400).json({ error: "Escribí el nombre de la persona." });
       const com2 = b.commission === undefined ? Number(list[i].commission) || 0 : pct(b.commission);
       if (com2 == null) return res.status(400).json({ error: "La comisión debe ser un porcentaje entre 0 y 100." });
-      list[i] = Object.assign({}, list[i], { name, tel: clean(b.tel, 30), perms: perms(b.perms), active: b.active !== false, commission: com2, fixed: b.fixed === undefined ? list[i].fixed || {} : cleanFixed(b.fixed) });
+      list[i] = Object.assign({}, list[i], { name, tel: clean(b.tel, 30), perms: perms(b.perms), active: b.active !== false, commission: com2 });
       await save(list);
       return res.status(200).json({ ok: true });
     }
