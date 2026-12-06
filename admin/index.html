@@ -784,7 +784,15 @@ function permChecks(prefix, perms) {
     return '<label class="check" for="' + prefix + x[0] + '"><input type="checkbox" id="' + prefix + x[0] + '"' + (perms && perms[x[0]] ? " checked" : "") + "> " + x[1] + "</label>";
   }).join("") + "</div></div>";
 }
-function readFixed() { var o = {}; cfg.products.forEach(function (p) { var el = document.getElementById("sef" + p.id); var n = el ? parseInt(digits(el.value), 10) || 0 : 0; if (n > 0) o[p.id] = n; }); return o; }
+function fixedBoxes(prefix, fixed) {
+  var h = '<div class="f">Montos fijos por unidad (opcional)<p class="note">Para los productos que a esta persona se le pagan con un monto fijo por unidad en vez del porcentaje. Vacío = usa su porcentaje.</p></div>';
+  if (!cfg.products.length) return h + '<p class="note">Todavía no cargaste productos.</p>';
+  return h + cfg.products.map(function (p) {
+    return '<label class="f" for="' + prefix + p.id + '">' + esc(pcode(p.id) + " · " + (p.name || "Sin título")) + " (" + fmtMoney(p.price) + ')<input type="text" inputmode="numeric" id="' + prefix + p.id + '" value="' + esc((fixed || {})[p.id] || "") + '" placeholder="Gs. por unidad"></label>';
+  }).join("");
+}
+function readFixed(prefix) { var o = {}; cfg.products.forEach(function (p) { var el = document.getElementById((prefix || "sef") + p.id); var n = el ? parseInt(digits(el.value), 10) || 0 : 0; if (n > 0) o[p.id] = n; }); return o; }
+function readFixedOld() { var o = {}; cfg.products.forEach(function (p) { var el = document.getElementById("sef" + p.id); var n = el ? parseInt(digits(el.value), 10) || 0 : 0; if (n > 0) o[p.id] = n; }); return o; }
 function readPerms(prefix) { var o = {}; PERM_LABELS.forEach(function (x) { var el = document.getElementById(prefix + x[0]); o[x[0]] = !!(el && el.checked); }); return o; }
 function staffMsgText(u, pin, name) {
   return "¡Hola" + (name ? " " + name : "") + "! Estos son tus datos para trabajar con el catálogo de " + cfg.name + ":\n\nPanel: " + location.origin + "/admin\nN.º de comercio: " + (cfg.num || "") + "\nUsuario: " + u + "\nClave: " + pin +
@@ -805,6 +813,7 @@ function staffHtml() {
       '<label class="f" for="snUser">Usuario (3 a 20 letras o números)<input type="text" id="snUser" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false"></label>' +
       '<label class="f" for="snPin">Clave (vacía = se genera sola)<input type="text" id="snPin" maxlength="40" autocomplete="off"></label>' +
       '<label class="f" for="snCom">Comisión por ventas facturadas (%)<input type="text" inputmode="decimal" id="snCom" maxlength="6" autocomplete="off" placeholder="Ej: 5"></label>' +
+      fixedBoxes("snf", {}) +
       permChecks("snp_", { ped: true }) +
       '<button class="btn small" type="button" data-act="staffadd">Crear usuario</button>';
     if (stf.created) {
@@ -818,9 +827,8 @@ function staffHtml() {
     if (stf.editing === x.id) {
       return head + '<label class="f" for="seName">Nombre<input type="text" id="seName" maxlength="60" value="' + esc(x.name) + '"></label>' +
         '<label class="f" for="seTel">Teléfono / WhatsApp<input type="tel" id="seTel" value="' + esc(x.tel) + '"></label>' +
-        '<label class="f" for="seCom">Comisión por ventas facturadas (%) — solo de esta persona<input type="text" inputmode="decimal" id="seCom" maxlength="6" value="' + esc(x.commission || "") + '"></label>' + permChecks("sep_", x.perms) +
-        '<div class="f">Montos fijos por unidad (opcional)<p class="note">Para los productos que a esta persona se le pagan con un monto fijo por unidad en vez del porcentaje. Vacío = usa su porcentaje.</p></div>' +
-        (cfg.products.length ? cfg.products.map(function (p) { return '<label class="f" for="sef' + p.id + '">' + esc(pcode(p.id) + " · " + (p.name || "Sin título")) + " (" + fmtMoney(p.price) + ')<input type="text" inputmode="numeric" id="sef' + p.id + '" data-sef="' + p.id + '" value="' + esc((x.fixed || {})[p.id] || "") + '" placeholder="Gs. por unidad"></label>'; }).join("") : '<p class="note">Todavía no cargaste productos.</p>') +
+        '<label class="f" for="seCom">Comisión por ventas facturadas (%) — solo de esta persona<input type="text" inputmode="decimal" id="seCom" maxlength="6" value="' + esc(x.commission || "") + '"></label>' +
+        fixedBoxes("sef", x.fixed) + permChecks("sep_", x.perms) +
         '<div class="row"><button class="btn small" type="button" data-act="staffsave" data-id="' + esc(x.id) + '">Guardar</button><button class="btn ghost small" type="button" data-act="staffcancel">Cancelar</button></div></article>';
     }
     var pn = PERM_LABELS.filter(function (p) { return x.perms && x.perms[p[0]]; }).map(function (p) { return p[1]; });
@@ -847,7 +855,7 @@ async function staffAct(act, id) {
   var v = function (i) { var el = document.getElementById(i); return el ? el.value.trim() : ""; };
   try {
     if (act === "staffadd") {
-      var d = await oapi({ action: "staffadd", name: v("snName"), tel: v("snTel"), user: v("snUser"), pin: v("snPin"), commission: v("snCom"), perms: readPerms("snp_") });
+      var d = await oapi({ action: "staffadd", name: v("snName"), tel: v("snTel"), user: v("snUser"), pin: v("snPin"), commission: v("snCom"), fixed: readFixed("snf"), perms: readPerms("snp_") });
       stf.created = { user: v("snUser").toLowerCase(), pin: d.pin, name: v("snName"), tel: v("snTel") };
     } else if (act === "staffsave") {
       await oapi({ action: "staffedit", id: id, name: v("seName"), tel: v("seTel"), commission: v("seCom"), fixed: readFixed(), perms: readPerms("sep_"), active: (stf.list.filter(function (x) { return x.id === id; })[0] || {}).active !== false }); stf.editing = "";
