@@ -109,7 +109,11 @@ var app = document.getElementById("app");
 var PW_KEY = "vl-admin-pw", SLUG_KEY = "vl-admin-slug";
 var tab = "cat", ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {}, pins: {}, created: null }, openOrder = "", q = "", lastSlug = "", slug = "", pw = "", cfg = null, dirty = false, busy = false, msg = "", msgKind = "", confirmId = null, loginErr = "", loading = false, rcpt = "";
 var sendMsg = "", sendEdited = false;
-function defaultMsg() { return "¡Hola! Te comparto el catálogo de " + (cfg ? cfg.name : "") + ". Elegí tus productos, completá tus datos y enviame el pedido."; }
+var SEP = "\u001f", me = null, staffMode = false, staffUser = "", stf = { loaded: false, loading: false, err: "", list: [], max: 0, planName: "", created: null, editing: "", delFor: "", pins: {}, msg: "" };
+function isMgr() { return !me; }
+function can(p) { return !me || !!(me.perms && me.perms[p]); }
+function firstTab() { if (!me) return "cat"; return can("cat") ? "cat" : can("ped") ? "ord" : can("fac") ? "fac" : "send"; }
+function defaultMsg() { return "¡Hola! Te comparto el catálogo de " + (cfg ? cfg.name : "") + ". Elegí tus productos, completá tus datos y enviame el pedido." + (me ? " Te atiende " + me.name + "." : ""); }
 function syncMsg() { if (sendEdited) return; sendMsg = defaultMsg(); var t = document.getElementById("smsg"); if (t) t.value = sendMsg; updateSend(); }
 
 function digits(s) { return String(s == null ? "" : s).replace(/\D/g, ""); }
@@ -118,7 +122,7 @@ function okImg(s) { return typeof s === "string" && (s.indexOf("data:image/") ==
 function byId(id) { return cfg.products.filter(function (p) { return String(p.id) === String(id); })[0]; }
 function nextId() { var m = Math.max(cfg.seq || 0, cfg.products.reduce(function (m, p) { return Math.max(m, p.id); }, 0)) + 1; cfg.seq = m; return m; }
 function pcode(id) { return 'P-' + ('0000' + id).slice(-4); }
-function catalogUrl() { return location.origin + "/c/" + ((cfg && cfg.link) || slug); }
+function catalogUrl() { return location.origin + "/c/" + ((cfg && cfg.link) || slug) + (me ? "?v=" + encodeURIComponent(me.id) : ""); }
 
 async function api(path, opts) {
   var r = await fetch(path, opts);
@@ -140,15 +144,16 @@ async function enter(shopSlug, password) {
   shopSlug = String(shopSlug || "").trim(); lastSlug = shopSlug;
   try {
     var lg = await api("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: shopSlug, password: password }) });
-    slug = lg.slug; lastSlug = lg.num || shopSlug; pw = password; try { sessionStorage.setItem(PW_KEY, pw); sessionStorage.setItem(SLUG_KEY, lg.num || shopSlug); localStorage.setItem(SLUG_KEY, lg.num || shopSlug); } catch (e) {}
+    slug = lg.slug; lastSlug = lg.num || shopSlug; pw = password; me = lg.role === "staff" ? lg.me : null;
+    if (me) { var ix = password.indexOf(SEP); staffUser = ix > 0 ? password.slice(0, ix) : ""; } try { sessionStorage.setItem(PW_KEY, pw); sessionStorage.setItem(SLUG_KEY, lg.num || shopSlug); localStorage.setItem(SLUG_KEY, lg.num || shopSlug); } catch (e) {}
     loading = true; render();
     takeCatalog(await api("/api/catalog?c=" + encodeURIComponent(slug), { cache: "no-store" }));
-    sendEdited = false; sendMsg = defaultMsg();
+    sendEdited = false; sendMsg = defaultMsg(); tab = firstTab();
     loading = false; dirty = false; msg = ""; msgKind = ""; render();
     if (!ord.loaded) loadOrders();
     startPolling();
   } catch (e) {
-    loading = false; pw = ""; cfg = null; try { sessionStorage.removeItem(PW_KEY); } catch (e2) {}
+    loading = false; pw = ""; cfg = null; me = null; try { sessionStorage.removeItem(PW_KEY); } catch (e2) {}
     loginErr = e.message; render();
   }
 }
@@ -158,13 +163,20 @@ function brandHtml(sub) {
   var mark = logo ? '<img src="' + esc(logo) + '" alt="">' : '<span class="mono" aria-hidden="true">' + esc(((cfg && cfg.name) || "P").charAt(0).toUpperCase()) + "</span>";
   return '<div class="brand">' + mark + "<div><b>" + esc((cfg && cfg.name) || "Panel del comercio") + "</b><small>" + sub + "</small></div></div>";
 }
+function doLogin() {
+  var u = staffMode ? (document.getElementById("usr").value || "").trim().toLowerCase() : "", p = document.getElementById("pw").value;
+  if (staffMode && !u) { loginErr = "Escribí tu usuario."; render(); return; }
+  staffUser = u; enter(document.getElementById("slug").value, u ? u + SEP + p : p);
+}
 function savedSlug() { if (lastSlug) return lastSlug; try { return localStorage.getItem(SLUG_KEY) || ""; } catch (e) { return ""; } }
 function loginHtml() {
   return '<section class="card login"><div class="brand"><div><b>Panel del comercio</b><small>Ingresá con los datos que te dieron</small></div></div><h2>Ingresar</h2>' +
     '<label class="f" for="slug">N.º de comercio<input type="text" id="slug" autocapitalize="characters" autocomplete="username" value="' + esc(savedSlug()) + '" placeholder="ej: CMX-48213"></label>' +
+    (staffMode ? '<label class="f" for="usr">Tu usuario (personal)<input type="text" id="usr" autocapitalize="none" autocomplete="username" spellcheck="false" value="' + esc(staffUser) + '"></label>' : "") +
     '<label class="f" for="pw">Clave<input type="password" id="pw" autocomplete="current-password"></label>' +
     '<p class="status bad" role="status">' + esc(loginErr) + "</p>" +
     '<button class="btn" type="button" data-act="login">Entrar</button>' +
+    '<button class="btn ghost" type="button" data-act="staffmode">' + (staffMode ? "Soy el gerente" : "Soy personal (entro con usuario)") + "</button>" +
     '<a class="btn ghost" href="/" style="text-align:center;text-decoration:none">← Volver al inicio</a></section>';
 }
 function editorCard(p, i, n) {
@@ -224,11 +236,11 @@ function ordList() {
       '<div class="kv"><span>Cliente</span><span>' + esc(o.cust) + " · " + esc(b.name) + "</span><span>RUC / C.I.</span><span>" + esc(b.ruc || "—") + "</span><span>Teléfono</span><span>" + esc(b.tel || "—") + "</span><span>Dirección</span><span>" + esc(b.dir || "—") + "</span><span>Correo</span><span>" + esc(b.mail || "—") + "</span><span>Ubicación</span><span>" + mapLink(b.map) + "</span>" + (o.notes ? "<span>Notas</span><span>" + esc(o.notes) + "</span>" : "") + "</div>" +
       (digits(b.tel) ? '<a class="btn ghost small" target="_blank" rel="noopener" href="https://wa.me/' + (digits(b.tel).charAt(0) === "0" ? "595" + digits(b.tel).slice(1) : digits(b.tel)) + "?text=" + encodeURIComponent("Hola " + (b.name || "") + ", te escribimos por tu pedido " + o.code + ".") + '">Escribir al cliente por WhatsApp</a>' : "") : "";
     return '<article class="card"><div class="edhead"><h2>' + esc(o.code) + '</h2><span class="note">' + esc(fmtDate(o.created)) + "</span></div>" +
-      "<div><b>" + esc(o.cust) + "</b> · " + esc(b.name || "") + "</div>" +
+      "<div><b>" + esc(o.cust) + "</b> · " + esc(b.name || "") + "</div>" + (o.sellerName ? '<div class="note">Vendedor: ' + esc(o.sellerName) + "</div>" : "") +
       "<div><b>" + fmtMoney(o.total) + "</b> · " + n + (n === 1 ? " unidad" : " unidades") + "</div>" +
       '<label class="f" for="st' + esc(o.code) + '">Estado<select id="st' + esc(o.code) + '" data-ostatus="' + esc(o.code) + '">' + STATUS.map(function (s) { return '<option value="' + s[0] + '"' + (o.status === s[0] ? " selected" : "") + ">" + s[1] + "</option>"; }).join("") + "</select></label>" +
       '<div class="row">' + (o.invoiced ? '<span class="pill ok">Facturado' + (o.invoice ? " · " + esc(o.invoice.no) : "") + "</span>" : '<span class="pill">Sin facturar</span>') + (o.status === "entregado" ? '<span class="pill ok">Entregado</span>' : o.status === "cancelado" ? '<span class="pill">Cancelado</span>' : '<span class="pill">' + (o.status === "preparando" ? "Preparando" : "Nuevo") + "</span>") + "</div>" +
-      detail + '<div class="row"><button class="btn ghost small" type="button" data-act="mdeliv" data-code="' + esc(o.code) + '">' + (o.status === "entregado" ? "↩ Quitar entregado" : "✔ Marcar entregado") + '</button></div><div class="row"><button class="btn ghost small" type="button" data-act="toggle" data-code="' + esc(o.code) + '">' + (open ? "Ocultar detalle" : "Ver detalle") + '</button><button class="btn small" type="button" data-act="facturar" data-code="' + esc(o.code) + '" data-cust="' + esc(o.cust) + '">' + (o.invoiced ? "Ver ticket" : "Facturar") + '</button></div><div class="row"><button class="btn ghost danger small" type="button" data-act="delord" data-code="' + esc(o.code) + '">' + (ord.delOrd === o.code ? "Sí, eliminar pedido" : "Eliminar pedido") + "</button>" + (ord.delOrd === o.code ? '<span class="note">Se borra para siempre. <button class="btn ghost small" type="button" data-act="delordno">Cancelar</button></span>' : "") + "</div></article>";
+      detail + '<div class="row"><button class="btn ghost small" type="button" data-act="mdeliv" data-code="' + esc(o.code) + '">' + (o.status === "entregado" ? "↩ Quitar entregado" : "✔ Marcar entregado") + '</button></div><div class="row"><button class="btn ghost small" type="button" data-act="toggle" data-code="' + esc(o.code) + '">' + (open ? "Ocultar detalle" : "Ver detalle") + '</button>' + (can("fac") ? '<button class="btn small" type="button" data-act="facturar" data-code="' + esc(o.code) + '" data-cust="' + esc(o.cust) + '">' + (o.invoiced ? "Ver ticket" : "Facturar") + "</button>" : "") + "</div>" + (isMgr() ? '<div class="row"><button class="btn ghost danger small" type="button" data-act="delord" data-code="' + esc(o.code) + '">' + (ord.delOrd === o.code ? "Sí, eliminar pedido" : "Eliminar pedido") + "</button>" + (ord.delOrd === o.code ? '<span class="note">Se borra para siempre. <button class="btn ghost small" type="button" data-act="delordno">Cancelar</button></span>' : "") + "</div>" : "") + "</article>";
   }).join("");
 }
 var fac = { filterCust: "", cust: "", ord: "", data: null, err: "", busy: false, name: "", ruc: "", tel: "", pay: "Efectivo", note: "" };
@@ -386,13 +398,24 @@ function ordersHtml(which) {
   }
   return h + "</section>" + (ord.loading ? "" : '<div id="res" style="display:flex;flex-direction:column;gap:14px">' + (which === "ord" ? ordList() : custList()) + "</div>");
 }
+function tabsHtml() {
+  var t = [];
+  if (can("cat")) t.push(["cat", "Catálogo"]);
+  if (can("ped")) t.push(["ord", "Pedidos" + (ord.nuevos ? ' <span class="nb">' + ord.nuevos + "</span>" : "")]);
+  if (isMgr()) t.push(["cust", "Clientes"]);
+  if (can("fac")) t.push(["fac", "Facturado"]);
+  if (me) t.push(["send", "Enviar catálogo"]);
+  if (isMgr()) t.push(["staff", "Personal"]);
+  return '<div class="tabs">' + t.map(function (x) { return '<button type="button" data-act="tab-' + x[0] + '" class="' + (tab === x[0] ? "cur" : "") + '">' + x[1] + "</button>"; }).join("") + "</div>";
+}
 function appHtml() {
-  return '<div class="top">' + brandHtml(cfg && cfg.num ? "Código Empresa: " + esc(cfg.num) : "Administrador") + '<div class="row">' + (alertsAvailable() && Notification.permission === "default" ? '<button class="btn ghost small" type="button" data-act="avisos">🔔 Activar avisos</button>' : "") + '<button class="btn ghost small" type="button" data-act="logout">Salir</button></div></div>' +
-    '<div class="tabs"><button type="button" data-act="tab-cat" class="' + (tab === "cat" ? "cur" : "") + '">Catálogo</button><button type="button" data-act="tab-ord" class="' + (tab === "ord" ? "cur" : "") + '">Pedidos' + (ord.nuevos ? ' <span class="nb">' + ord.nuevos + "</span>" : "") + '</button><button type="button" data-act="tab-cust" class="' + (tab === "cust" ? "cur" : "") + '">Clientes</button><button type="button" data-act="tab-fac" class="' + (tab === "fac" ? "cur" : "") + '">Facturado</button></div>' +
-    (tab === "cat" ? catHtml() : tab === "fac" ? facHtml() : ordersHtml(tab));
+  return '<div class="top">' + brandHtml(me ? "Personal: " + esc(me.name) : cfg && cfg.num ? "Código Empresa: " + esc(cfg.num) : "Administrador") + '<div class="row">' + (alertsAvailable() && Notification.permission === "default" && can("ped") ? '<button class="btn ghost small" type="button" data-act="avisos">🔔 Activar avisos</button>' : "") + '<button class="btn ghost small" type="button" data-act="logout">Salir</button></div></div>' +
+    tabsHtml() +
+    (tab === "cat" ? catHtml() : tab === "fac" ? facHtml() : tab === "send" ? sendTab() : tab === "staff" ? staffHtml() : ordersHtml(tab));
 }
 function catHtml() {
-  var h = '<div class="savebar"><div class="row1"><strong>Mi catálogo</strong><button class="btn small" type="button" id="saveBtn" data-act="save">Guardar y publicar</button></div><p class="status" id="status" role="status"></p></div>' +
+  var h = '<div class="savebar"><div class="row1"><strong>Mi catálogo</strong><button class="btn small" type="button" id="saveBtn" data-act="save">Guardar y publicar</button></div><p class="status" id="status" role="status"></p></div>';
+  if (isMgr()) h +=
     '<section class="card"><h2>Mi negocio</h2>' +
     '<label class="f" for="bname">Nombre del negocio<input type="text" id="bname" data-cfg="name" maxlength="60" value="' + esc(cfg.name) + '"></label>' +
     '<div class="f">Logo<div class="logoRow"><div class="logoPrev">' + logoPrev() + '</div><label class="btn ghost small addfile" for="logoFile">Cambiar logo<input type="file" accept="image/*" id="logoFile"></label>' + ((cfg.logo && !cfg.removeLogo) || cfg.logoData ? '<button class="btn ghost small" type="button" data-act="rmlogo">Quitar logo</button>' : "") + '</div></div>' +
@@ -409,24 +432,29 @@ function catHtml() {
     '<label class="f" for="wel">Mensaje de bienvenida<textarea id="wel" rows="2" data-cfg="welcome" maxlength="220" placeholder="Marcá lo que querés y enviá tu pedido por WhatsApp.">' + esc(cfg.welcome) + '</textarea></label>' +
     '<div class="two"><label class="f" for="cur">Moneda<input type="text" id="cur" data-cfg="currency" maxlength="8" value="' + esc(cfg.currency) + '" placeholder="Gs."></label>' +
     '<label class="f" for="ot">Título del pedido<input type="text" id="ot" data-cfg="orderTitle" maxlength="40" value="' + esc(cfg.orderTitle) + '" placeholder="Nuevo pedido"></label></div>' +
-    '<label class="check" for="bill"><input type="checkbox" id="bill" data-cfg="billing"' + (cfg.billing ? " checked" : "") + '> Pedir datos para la factura (nombre y RUC o C.I.)</label></section>' +
+    '<label class="check" for="bill"><input type="checkbox" id="bill" data-cfg="billing"' + (cfg.billing ? " checked" : "") + '> Pedir datos para la factura (nombre y RUC o C.I.)</label></section>';
+  h +=
+
     cfg.products.map(function (p, i) { return editorCard(p, i, cfg.products.length); }).join("") +
     (cfg.products.length >= cfg.max ? '<p class="status warn" role="status">' + esc(cfg.planName) + ": llegaste al límite de " + cfg.max + ' artículos. Para cargar más, pedí un plan mayor.</p>' : '<p class="note">' + esc(cfg.planName) + ": " + cfg.products.length + " de " + (cfg.max >= 1000 ? "ilimitados" : cfg.max) + " artículos.</p>") +
-    '<button class="btn" type="button" data-act="add"' + (cfg.products.length >= cfg.max ? " disabled" : "") + ">+ Agregar producto</button>" +
-    '<section class="card"><h2>Enviar catálogo por WhatsApp</h2><p class="note">Enlace de tu catálogo: <b>' + esc(catalogUrl()) + '</b></p>' +
+    '<button class="btn" type="button" data-act="add"' + (cfg.products.length >= cfg.max ? " disabled" : "") + ">+ Agregar producto</button>";
+  if (isMgr()) h += sendSection();
+  return h;
+}
+function sendSection() {
+  return '<section class="card"><h2>Enviar catálogo por WhatsApp</h2><p class="note">Enlace de tu catálogo: <b>' + esc(catalogUrl()) + '</b></p>' +
     pickerHtml() +
     '<label class="f" for="rcpt">WhatsApp del destinatario<input type="tel" id="rcpt" data-cfg="rcpt" value="' + esc(rcpt) + '" placeholder="595981123456"></label>' +
     '<label class="f" for="smsg">Mensaje<textarea id="smsg" rows="3" data-cfg="sendMsg">' + esc(sendMsg) + "</textarea></label>" +
     '<a class="btn" id="sendcat" data-act="sendcat" href="#" target="_blank" rel="noopener">Enviar catálogo</a>' +
     '<p class="status" id="sstatus" role="status"></p>' +
-    '<a class="btn ghost" href="/" target="_blank" rel="noopener">Ver el catálogo como cliente</a></section>';
-  return h;
+    '<a class="btn ghost" href="' + esc(catalogUrl().split("?")[0]) + '" target="_blank" rel="noopener">Ver el catálogo como cliente</a></section>';
 }
 function render() {
   if (loading) { app.innerHTML = '<section class="card login">' + brandHtml("Administrador") + '<p class="note">Cargando…</p></section>'; return; }
   if (!cfg) { app.innerHTML = loginHtml(); var el = document.getElementById("pw"); if (el) el.focus(); return; }
   app.innerHTML = appHtml();
-  if (tab === "cat") { updateBar(); updateSend(); }
+  if (tab === "cat") { updateBar(); updateSend(); } else if (tab === "send") updateSend();
 }
 async function loadOrders() {
   ord.loading = true; ord.err = ""; render();
@@ -677,6 +705,102 @@ async function addPhotos(p, files) {
   dirty = true; msg = bad ? "No se pudo leer una de las fotos." : ""; msgKind = bad ? "bad" : "";
   render();
 }
+function sendTab() {
+  return sendSection() +
+    '<section class="card"><h2>Mi usuario</h2><p class="note">Usuario: <b>' + esc(staffUser) + "</b>. Los pedidos que lleguen por tu enlace quedan a tu nombre y se envían al WhatsApp del comercio.</p>" +
+    '<label class="f" for="mynp">Cambiar mi clave (mínimo 6 caracteres)<input type="password" id="mynp" autocomplete="new-password"></label>' +
+    '<button class="btn ghost small" type="button" data-act="mypw">Guardar mi clave nueva</button><p class="status" id="mystatus" role="status"></p></section>';
+}
+async function myPw() {
+  var el = document.getElementById("mynp"), ms = document.getElementById("mystatus"), np = el ? el.value : "";
+  if (np.length < 6) { if (ms) { ms.textContent = "La clave debe tener al menos 6 caracteres."; ms.className = "status bad"; } return; }
+  try {
+    await oapi({ action: "mypw", newPassword: np });
+    pw = staffUser + SEP + np; try { sessionStorage.setItem(PW_KEY, pw); } catch (e) {}
+    el.value = ""; if (ms) { ms.textContent = "Listo, tu clave nueva ya está activa."; ms.className = "status ok"; }
+  } catch (e) { if (ms) { ms.textContent = e.message; ms.className = "status bad"; } }
+}
+var PERM_LABELS = [["cat", "Catálogo"], ["ped", "Pedidos"], ["fac", "Facturación"]];
+function permChecks(prefix, perms) {
+  return '<div class="f">Puede usar<div class="row">' + PERM_LABELS.map(function (x) {
+    return '<label class="check" for="' + prefix + x[0] + '"><input type="checkbox" id="' + prefix + x[0] + '"' + (perms && perms[x[0]] ? " checked" : "") + "> " + x[1] + "</label>";
+  }).join("") + "</div></div>";
+}
+function readPerms(prefix) { var o = {}; PERM_LABELS.forEach(function (x) { var el = document.getElementById(prefix + x[0]); o[x[0]] = !!(el && el.checked); }); return o; }
+function staffMsgText(u, pin, name) {
+  return "¡Hola" + (name ? " " + name : "") + "! Estos son tus datos para trabajar con el catálogo de " + cfg.name + ":\n\nPanel: " + location.origin + "/admin\nN.º de comercio: " + (cfg.num || "") + "\nUsuario: " + u + "\nClave: " + pin +
+    "\n\nEn el panel tocá \"Soy personal (entro con usuario)\". Desde \"Enviar catálogo\" mandás el enlace a tus clientes y los pedidos llegan al comercio a tu nombre.";
+}
+function waHref(tel, text) { var n = digits(tel); if (n.charAt(0) === "0") n = "595" + n.slice(1); return n.length >= 9 && n.length <= 15 ? "https://wa.me/" + n + "?text=" + encodeURIComponent(text) : ""; }
+function staffHtml() {
+  var h = '<section class="card"><h2>Personal</h2>';
+  if (stf.err) h += '<p class="status bad" role="status">' + esc(stf.err) + "</p>";
+  if (stf.loading && !stf.loaded) return h + '<p class="note">Cargando…</p></section>';
+  h += '<p class="note">' + esc(stf.planName || cfg.planName) + " · " + stf.list.length + " de " + stf.max + " personas.</p>";
+  if (!stf.max) return h + '<p class="note">Tu plan no incluye personal. Pedí el Plan B o C para habilitar usuarios para tu equipo de ventas.</p></section>';
+  h += '<p class="note">Cada persona entra con su usuario y clave, manda el catálogo a sus clientes desde su propio WhatsApp, y los pedidos llegan al WhatsApp del comercio con su nombre. No puede crear ni editar clientes.</p>';
+  if (stf.list.length < stf.max) {
+    h += '<h2 style="margin-top:6px">Nueva persona</h2>' +
+      '<label class="f" for="snName">Nombre<input type="text" id="snName" maxlength="60" autocomplete="off"></label>' +
+      '<label class="f" for="snTel">Teléfono / WhatsApp<input type="tel" id="snTel" autocomplete="off" placeholder="0981 123 456"></label>' +
+      '<label class="f" for="snUser">Usuario (3 a 20 letras o números)<input type="text" id="snUser" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false"></label>' +
+      '<label class="f" for="snPin">Clave (vacía = se genera sola)<input type="text" id="snPin" maxlength="40" autocomplete="off"></label>' +
+      permChecks("snp_", { ped: true }) +
+      '<button class="btn small" type="button" data-act="staffadd">Crear usuario</button>';
+    if (stf.created) {
+      var wl = waHref(stf.created.tel, staffMsgText(stf.created.user, stf.created.pin, stf.created.name));
+      h += '<p class="status ok" role="status">Usuario: <b>' + esc(stf.created.user) + "</b> · Clave: <b>" + esc(stf.created.pin) + "</b></p>" + (wl ? '<a class="btn small" target="_blank" rel="noopener" href="' + esc(wl) + '">Enviar datos por WhatsApp</a>' : "");
+    }
+  }
+  h += "</section>";
+  return h + stf.list.map(function (x) {
+    var head = '<article class="card"><div class="edhead"><h2>' + esc(x.name) + '</h2><span class="pill' + (x.active ? " ok" : "") + '">' + (x.active ? "Activo" : "Desactivado") + "</span></div>";
+    if (stf.editing === x.id) {
+      return head + '<label class="f" for="seName">Nombre<input type="text" id="seName" maxlength="60" value="' + esc(x.name) + '"></label>' +
+        '<label class="f" for="seTel">Teléfono / WhatsApp<input type="tel" id="seTel" value="' + esc(x.tel) + '"></label>' + permChecks("sep_", x.perms) +
+        '<div class="row"><button class="btn small" type="button" data-act="staffsave" data-id="' + esc(x.id) + '">Guardar</button><button class="btn ghost small" type="button" data-act="staffcancel">Cancelar</button></div></article>';
+    }
+    var pn = PERM_LABELS.filter(function (p) { return x.perms && x.perms[p[0]]; }).map(function (p) { return p[1]; });
+    var pin = stf.pins[x.id];
+    return head + '<div class="kv"><span>Usuario</span><span>' + esc(x.user) + "</span><span>Teléfono</span><span>" + esc(x.tel || "—") + "</span><span>Puede usar</span><span>" + esc(pn.length ? pn.join(", ") : "Solo enviar catálogo") + "</span></div>" +
+      (pin ? '<p class="status ok" role="status">Usuario: <b>' + esc(x.user) + "</b> · Clave: <b>" + esc(pin) + "</b></p>" + (waHref(x.tel, "x") ? '<a class="btn small" target="_blank" rel="noopener" href="' + esc(waHref(x.tel, staffMsgText(x.user, pin, x.name))) + '">Enviar datos por WhatsApp</a>' : "") : "") +
+      (!pin && !x.canView ? '<p class="note">Cambió su clave: ya no se puede ver. Si la olvidó, generá una nueva.</p>' : "") +
+      '<div class="row">' + (x.canView && !pin ? '<button class="btn ghost small" type="button" data-act="staffshow" data-id="' + esc(x.id) + '">Ver clave</button>' : "") +
+      '<button class="btn ghost small" type="button" data-act="staffreset" data-id="' + esc(x.id) + '">Generar clave nueva</button></div>' +
+      '<div class="row"><button class="btn ghost small" type="button" data-act="staffedit" data-id="' + esc(x.id) + '">Editar</button>' +
+      '<button class="btn ghost small" type="button" data-act="stafftoggle" data-id="' + esc(x.id) + '">' + (x.active ? "Desactivar" : "Activar") + "</button>" +
+      '<button class="btn ghost danger small" type="button" data-act="staffdel" data-id="' + esc(x.id) + '">' + (stf.delFor === x.id ? "Sí, eliminar" : "Eliminar") + "</button></div>" +
+      (stf.delFor === x.id ? '<p class="note">Se borra su acceso. Sus pedidos anteriores se conservan. <button class="btn ghost small" type="button" data-act="staffdelno">Cancelar</button></p>' : "") + "</article>";
+  }).join("");
+}
+async function loadStaff() {
+  stf.loading = true; stf.err = ""; render();
+  try { var d = await oapi({ action: "stafflist" }); stf.list = d.staff || []; stf.max = d.max || 0; stf.planName = d.planName || ""; stf.loaded = true; }
+  catch (e) { stf.err = e.message; }
+  stf.loading = false; render();
+}
+async function staffAct(act, id) {
+  var v = function (i) { var el = document.getElementById(i); return el ? el.value.trim() : ""; };
+  try {
+    if (act === "staffadd") {
+      var d = await oapi({ action: "staffadd", name: v("snName"), tel: v("snTel"), user: v("snUser"), pin: v("snPin"), perms: readPerms("snp_") });
+      stf.created = { user: v("snUser").toLowerCase(), pin: d.pin, name: v("snName"), tel: v("snTel") };
+    } else if (act === "staffsave") {
+      await oapi({ action: "staffedit", id: id, name: v("seName"), tel: v("seTel"), perms: readPerms("sep_"), active: (stf.list.filter(function (x) { return x.id === id; })[0] || {}).active !== false }); stf.editing = "";
+    } else if (act === "stafftoggle") {
+      var x = stf.list.filter(function (y) { return y.id === id; })[0];
+      await oapi({ action: "staffedit", id: id, name: x.name, tel: x.tel, perms: x.perms, active: !x.active });
+    } else if (act === "staffshow") { var r1 = await oapi({ action: "staffshow", id: id }); stf.pins[id] = r1.pin; }
+    else if (act === "staffreset") { var r2 = await oapi({ action: "staffreset", id: id }); stf.pins[id] = r2.pin; }
+    else if (act === "staffdel") {
+      if (stf.delFor !== id) { stf.delFor = id; render(); return; }
+      await oapi({ action: "staffdel", id: id }); stf.delFor = "";
+    }
+    stf.err = "";
+    var d2 = await oapi({ action: "stafflist" }); stf.list = d2.staff || []; stf.max = d2.max || 0;
+  } catch (e) { stf.err = e.message; }
+  render();
+}
 function pickerHtml() {
   if (ord.loading && !ord.loaded) return '<p class="note">Cargando tus clientes registrados…</p>';
   var list = ord.customers.filter(function (c) { return digits(c.tel).length >= 9; }).sort(function (a, b) { return String(a.name || "").localeCompare(String(b.name || ""), "es"); });
@@ -723,11 +847,18 @@ app.addEventListener("change", function (e) {
   if (t.getAttribute("data-cfg") === "billing") { cfg.billing = t.checked; markDirty(); return; }
   if (t.type === "file" && t.getAttribute("data-pid")) { var p = byId(t.getAttribute("data-pid")); if (p && t.files.length) addPhotos(p, t.files); }
 });
-app.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.target.id === "pw" || e.target.id === "slug")) enter(document.getElementById("slug").value, document.getElementById("pw").value); });
+app.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.target.id === "pw" || e.target.id === "slug" || e.target.id === "usr")) doLogin(); });
 document.addEventListener("click", function (e) {
   var b = e.target.closest("[data-act]"); if (!b) return;
   var act = b.getAttribute("data-act"), pid = b.getAttribute("data-pid");
   if (act === "tab-cat") { tab = "cat"; render(); return; }
+  if (act === "tab-send") { tab = "send"; if (!ord.loaded) loadOrders(); else render(); return; }
+  if (act === "tab-staff") { tab = "staff"; if (!stf.loaded) loadStaff(); else render(); return; }
+  if (act === "mypw") { myPw(); return; }
+  if (act === "staffadd" || act === "staffsave" || act === "stafftoggle" || act === "staffshow" || act === "staffreset" || act === "staffdel") { staffAct(act, b.getAttribute("data-id")); return; }
+  if (act === "staffedit") { stf.editing = b.getAttribute("data-id"); render(); return; }
+  if (act === "staffcancel") { stf.editing = ""; render(); return; }
+  if (act === "staffdelno") { stf.delFor = ""; render(); return; }
   if (act === "oprint") { VLReport.print(ordReport()); return; }
   if (act === "opdf") { var rs = document.getElementById("rstatus"); if (rs) rs.textContent = "Generando PDF…"; VLReport.pdf(ordReport(), function (er) { var r2 = document.getElementById("rstatus"); if (r2) { r2.textContent = er ? er.message : "PDF descargado."; r2.className = "status " + (er ? "bad" : "ok"); } }); return; }
   if (act === "delord") { deleteOrder(b.getAttribute("data-code")); return; }
@@ -771,9 +902,10 @@ document.addEventListener("click", function (e) {
     downloadCsv("clientes-" + slug + ".csv", [["Código", "Nombre", "RUC/C.I.", "Teléfono", "Dirección", "Correo", "Ubicación", "Pedidos", "Último pedido"]].concat(ord.customers.map(function (c) { return [c.code, c.name, c.ruc, c.tel, c.dir, c.mail, c.map, c.orders, fmtDate(c.last)]; })));
     return;
   }
-  if (act === "login") { enter(document.getElementById("slug").value, document.getElementById("pw").value); }
+  if (act === "login") { doLogin(); }
+  else if (act === "staffmode") { staffMode = !staffMode; loginErr = ""; var sv = (document.getElementById("slug") || {}).value; if (sv) lastSlug = sv; render(); }
   else if (act === "rmlogo") { cfg.logoData = ""; cfg.removeLogo = true; markDirty(); render(); }
-  else if (act === "logout") { stopPolling(); fac = { cust: "", ord: "", data: null, err: "", busy: false, name: "", ruc: "", tel: "", pay: "Efectivo", note: "" }; cfg = null; pw = ""; tab = "cat"; ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {}, pins: {} }; try { sessionStorage.removeItem(PW_KEY); } catch (er) {} render(); }
+  else if (act === "logout") { stopPolling(); fac = { cust: "", ord: "", data: null, err: "", busy: false, name: "", ruc: "", tel: "", pay: "Efectivo", note: "" }; cfg = null; pw = ""; me = null; staffMode = false; staffUser = ""; stf = { loaded: false, loading: false, err: "", list: [], max: 0, planName: "", created: null, editing: "", delFor: "", pins: {}, msg: "" }; tab = "cat"; ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {}, pins: {} }; try { sessionStorage.removeItem(PW_KEY); } catch (er) {} render(); }
   else if (act === "save") { save(); }
   else if (act === "add") {
     cfg.products.push({ id: nextId(), name: "", desc: "", price: 0, old: 0, offer: "", imgs: [] }); markDirty(); render();
