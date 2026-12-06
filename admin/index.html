@@ -41,8 +41,8 @@ h2 { font-family: var(--font-display); font-size: 1.05rem; margin: 0; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .f { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: .85rem; }
 select { font: 400 1rem var(--font-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
-.tabs { display: flex; gap: 6px; }
-.tabs button { flex: 1; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 10px; padding: 8px; font: 600 .85rem var(--font-body); cursor: pointer; min-height: 42px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabs button { flex: 1 1 auto; min-width: 0; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 10px; padding: 8px; font: 600 .85rem var(--font-body); cursor: pointer; min-height: 42px; }
 .tabs button.cur { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 .tk { background: #fff; color: #111; border: 1px dashed #888; border-radius: 8px; padding: 14px; font: .85rem/1.5 ui-monospace, Menlo, Consolas, monospace; display: flex; flex-direction: column; gap: 4px; }
 .tk hr { border: 0; border-top: 1px dashed #888; margin: 6px 0; width: 100%; }
@@ -751,9 +751,9 @@ function salesHtml() {
       h += sales.data.map(function (x) {
         var open = !!sales.open[x.id];
         return '<article class="card"><div class="edhead"><h2>' + esc(x.name) + (x.removed ? " (eliminado)" : "") + '</h2><span class="pill">' + x.count + (x.count === 1 ? " pedido" : " pedidos") + "</span></div>" +
-          '<div class="kv"><span>Vendido</span><span>' + fmtMoney(x.total) + "</span><span>Comisión</span><span><b>" + fmtMoney(x.commission) + "</b> (" + x.rate + "% + montos fijos)</span></div>" +
+          '<div class="kv"><span>Vendido</span><span>' + fmtMoney(x.total) + "</span><span>Comisión</span><span><b>" + fmtMoney(x.commission) + "</b> (" + x.rate + "%)</span></div>" +
           '<button class="btn ghost small" type="button" data-act="salesopen" data-id="' + esc(x.id) + '">' + (open ? "Ocultar detalle" : "Ver detalle") + "</button>" +
-          (open ? '<p class="note" style="margin-top:8px"><b>Productos vendidos</b></p><ul class="lines">' + x.products.map(function (p) { return "<li>" + p.qty + " x " + esc(p.name) + " — " + fmtMoney(p.amount) + " · comisión " + fmtMoney(p.commission) + (p.fixed ? " (fijo " + fmtMoney(p.fixed) + " c/u)" : " (" + x.rate + "%)") + "</li>"; }).join("") + "</ul>" +
+          (open ? '<p class="note" style="margin-top:8px"><b>Productos vendidos</b></p><ul class="lines">' + x.products.map(function (p) { return "<li>" + p.qty + " x " + esc(p.name) + " — " + fmtMoney(p.amount) + " · comisión " + fmtMoney(p.commission) + " (" + x.rate + "%)" + "</li>"; }).join("") + "</ul>" +
             '<p class="note"><b>Pedidos facturados</b></p><ul class="lines">' + x.orders.map(function (o) { return "<li>" + esc(o.code) + (o.ticket ? " · " + esc(o.ticket) : "") + " · " + esc(fmtDate(o.at)) + " · " + esc(o.name || o.cust) + " — " + fmtMoney(o.total) + " · comisión " + fmtMoney(o.commission) + "</li>"; }).join("") + "</ul>" : "") + "</article>";
       }).join("");
     }
@@ -766,8 +766,8 @@ function salesReport() {
     shop: cfg.name, title: "Ventas y comisiones", filename: "comisiones-" + slug + "-" + sales.from + "_" + sales.to + ".pdf",
     subtitle: "Del " + sales.from + " al " + sales.to + " · solo pedidos facturados, sin cancelados · generado el " + fmtDate(Date.now()),
     orders: sales.data.map(function (x) {
-      return { head: x.name + (x.removed ? " (eliminado)" : "") + " · " + x.rate + "% + montos fijos", date: "", status: x.count + (x.count === 1 ? " pedido facturado" : " pedidos facturados"), who: "",
-        lines: x.products.map(function (p) { return p.qty + " x " + p.name + " — " + fmtMoney(p.amount) + " · comisión " + fmtMoney(p.commission) + (p.fixed ? " (fijo " + fmtMoney(p.fixed) + " c/u)" : " (" + x.rate + "%)"); }), note: "Pedidos: " + x.orders.map(function (o) { return o.code; }).join(", "),
+      return { head: x.name + (x.removed ? " (eliminado)" : "") + " · comisión " + x.rate + "%", date: "", status: x.count + (x.count === 1 ? " pedido facturado" : " pedidos facturados"), who: "",
+        lines: x.products.map(function (p) { return p.qty + " x " + p.name + " — " + fmtMoney(p.amount) + " · comisión " + fmtMoney(p.commission) + " (" + x.rate + "%)"; }), note: "Pedidos: " + x.orders.map(function (o) { return o.code; }).join(", "),
         total: fmtMoney(x.total) + " → comisión " + fmtMoney(x.commission) };
     }),
     grand: isMgr() ? fmtMoney(tt.commission) : "", grandLabel: "Total comisiones a pagar"
@@ -784,15 +784,6 @@ function permChecks(prefix, perms) {
     return '<label class="check" for="' + prefix + x[0] + '"><input type="checkbox" id="' + prefix + x[0] + '"' + (perms && perms[x[0]] ? " checked" : "") + "> " + x[1] + "</label>";
   }).join("") + "</div></div>";
 }
-function fixedBoxes(prefix, fixed) {
-  var h = '<div class="f">Montos fijos por unidad (opcional)<p class="note">Para los productos que a esta persona se le pagan con un monto fijo por unidad en vez del porcentaje. Vacío = usa su porcentaje.</p></div>';
-  if (!cfg.products.length) return h + '<p class="note">Todavía no cargaste productos.</p>';
-  return h + cfg.products.map(function (p) {
-    return '<label class="f" for="' + prefix + p.id + '">' + esc(pcode(p.id) + " · " + (p.name || "Sin título")) + " (" + fmtMoney(p.price) + ')<input type="text" inputmode="numeric" id="' + prefix + p.id + '" value="' + esc((fixed || {})[p.id] || "") + '" placeholder="Gs. por unidad"></label>';
-  }).join("");
-}
-function readFixed(prefix) { var o = {}; cfg.products.forEach(function (p) { var el = document.getElementById((prefix || "sef") + p.id); var n = el ? parseInt(digits(el.value), 10) || 0 : 0; if (n > 0) o[p.id] = n; }); return o; }
-function readFixedOld() { var o = {}; cfg.products.forEach(function (p) { var el = document.getElementById("sef" + p.id); var n = el ? parseInt(digits(el.value), 10) || 0 : 0; if (n > 0) o[p.id] = n; }); return o; }
 function readPerms(prefix) { var o = {}; PERM_LABELS.forEach(function (x) { var el = document.getElementById(prefix + x[0]); o[x[0]] = !!(el && el.checked); }); return o; }
 function staffMsgText(u, pin, name) {
   return "¡Hola" + (name ? " " + name : "") + "! Estos son tus datos para trabajar con el catálogo de " + cfg.name + ":\n\nPanel: " + location.origin + "/admin\nN.º de comercio: " + (cfg.num || "") + "\nUsuario: " + u + "\nClave: " + pin +
@@ -813,7 +804,6 @@ function staffHtml() {
       '<label class="f" for="snUser">Usuario (3 a 20 letras o números)<input type="text" id="snUser" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false"></label>' +
       '<label class="f" for="snPin">Clave (vacía = se genera sola)<input type="text" id="snPin" maxlength="40" autocomplete="off"></label>' +
       '<label class="f" for="snCom">Comisión por ventas facturadas (%)<input type="text" inputmode="decimal" id="snCom" maxlength="6" autocomplete="off" placeholder="Ej: 5"></label>' +
-      fixedBoxes("snf", {}) +
       permChecks("snp_", { ped: true }) +
       '<button class="btn small" type="button" data-act="staffadd">Crear usuario</button>';
     if (stf.created) {
@@ -828,12 +818,12 @@ function staffHtml() {
       return head + '<label class="f" for="seName">Nombre<input type="text" id="seName" maxlength="60" value="' + esc(x.name) + '"></label>' +
         '<label class="f" for="seTel">Teléfono / WhatsApp<input type="tel" id="seTel" value="' + esc(x.tel) + '"></label>' +
         '<label class="f" for="seCom">Comisión por ventas facturadas (%) — solo de esta persona<input type="text" inputmode="decimal" id="seCom" maxlength="6" value="' + esc(x.commission || "") + '"></label>' +
-        fixedBoxes("sef", x.fixed) + permChecks("sep_", x.perms) +
+        permChecks("sep_", x.perms) +
         '<div class="row"><button class="btn small" type="button" data-act="staffsave" data-id="' + esc(x.id) + '">Guardar</button><button class="btn ghost small" type="button" data-act="staffcancel">Cancelar</button></div></article>';
     }
     var pn = PERM_LABELS.filter(function (p) { return x.perms && x.perms[p[0]]; }).map(function (p) { return p[1]; });
     var pin = stf.pins[x.id];
-    return head + '<div class="kv"><span>Usuario</span><span>' + esc(x.user) + "</span><span>Teléfono</span><span>" + esc(x.tel || "—") + "</span><span>Puede usar</span><span>" + esc(pn.length ? pn.join(", ") : "Solo enviar catálogo") + "</span><span>Comisión</span><span>" + (x.commission || 0) + "%" + (Object.keys(x.fixed || {}).length ? " + montos fijos en " + Object.keys(x.fixed).length + (Object.keys(x.fixed).length === 1 ? " producto" : " productos") : "") + "</span></div>" +
+    return head + '<div class="kv"><span>Usuario</span><span>' + esc(x.user) + "</span><span>Teléfono</span><span>" + esc(x.tel || "—") + "</span><span>Puede usar</span><span>" + esc(pn.length ? pn.join(", ") : "Solo enviar catálogo") + "</span><span>Comisión</span><span>" + (x.commission || 0) + "%</span></div>" +
       (pin ? '<p class="status ok" role="status">Usuario: <b>' + esc(x.user) + "</b> · Clave: <b>" + esc(pin) + "</b></p>" + (waHref(x.tel, "x") ? '<a class="btn small" target="_blank" rel="noopener" href="' + esc(waHref(x.tel, staffMsgText(x.user, pin, x.name))) + '">Enviar datos por WhatsApp</a>' : "") : "") +
       (!pin && !x.canView ? '<p class="note">Cambió su clave: ya no se puede ver. Si la olvidó, generá una nueva.</p>' : "") +
       '<div class="row">' + (x.canView && !pin ? '<button class="btn ghost small" type="button" data-act="staffshow" data-id="' + esc(x.id) + '">Ver clave</button>' : "") +
@@ -855,10 +845,10 @@ async function staffAct(act, id) {
   var v = function (i) { var el = document.getElementById(i); return el ? el.value.trim() : ""; };
   try {
     if (act === "staffadd") {
-      var d = await oapi({ action: "staffadd", name: v("snName"), tel: v("snTel"), user: v("snUser"), pin: v("snPin"), commission: v("snCom"), fixed: readFixed("snf"), perms: readPerms("snp_") });
+      var d = await oapi({ action: "staffadd", name: v("snName"), tel: v("snTel"), user: v("snUser"), pin: v("snPin"), commission: v("snCom"), perms: readPerms("snp_") });
       stf.created = { user: v("snUser").toLowerCase(), pin: d.pin, name: v("snName"), tel: v("snTel") };
     } else if (act === "staffsave") {
-      await oapi({ action: "staffedit", id: id, name: v("seName"), tel: v("seTel"), commission: v("seCom"), fixed: readFixed(), perms: readPerms("sep_"), active: (stf.list.filter(function (x) { return x.id === id; })[0] || {}).active !== false }); stf.editing = "";
+      await oapi({ action: "staffedit", id: id, name: v("seName"), tel: v("seTel"), commission: v("seCom"), perms: readPerms("sep_"), active: (stf.list.filter(function (x) { return x.id === id; })[0] || {}).active !== false }); stf.editing = "";
     } else if (act === "stafftoggle") {
       var x = stf.list.filter(function (y) { return y.id === id; })[0];
       await oapi({ action: "staffedit", id: id, name: x.name, tel: x.tel, perms: x.perms, active: !x.active });
