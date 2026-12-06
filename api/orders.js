@@ -5,7 +5,10 @@ const { redis, parse, verifyAuth, shopKey, hashPw, encText, decText, newCustCode
 const STATUS = ["nuevo", "preparando", "entregado", "cancelado"];
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 const norm = (s) => String(s || "").replace(/[^0-9a-z]/gi, "").toLowerCase();
-const pubStaff = (x) => ({ id: x.id, name: x.name, tel: x.tel || "", user: x.user, perms: x.perms || {}, active: x.active !== false, canView: !!x.pwEnc, created: x.created });
+const pubStaff = (x) => ({ id: x.id, name: x.name, tel: x.tel || "", user: x.user, perms: x.perms || {}, active: x.active !== false, canView: !!x.pwEnc, created: x.created, commission: Number(x.commission) || 0, fixed: x.fixed || {} });
+const pct = (v) => { const t = String(v == null ? "" : v).replace(",", ".").trim(); if (!t) return 0; const n = Number(t); return isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 100) / 100 : null; };
+// Montos fijos de comisión por unidad: { idProducto: monto }, propios de cada persona.
+const cleanFixed = (src) => { const out = {}; if (src && typeof src === "object") Object.keys(src).slice(0, 2000).forEach((k) => { const n = parseInt(String(src[k] == null ? "" : src[k]).replace(/\D/g, ""), 10) || 0; if (/^\d+$/.test(k) && n > 0 && n <= 999999999) out[k] = n; }); return out; };
 const mapUrl = (s) => (/^https?:\/\//i.test(clean(s, 400)) ? clean(s, 400) : "");
 
 module.exports = async (req, res) => {
@@ -31,6 +34,44 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true });
     }
 
+    // Ventas por vendedor: solo pedidos facturados, a su nombre y no cancelados. El gerente ve a todos; el personal, lo suyo.
+    if (b.action === "salesreport") {
+      const from = Number(b.from) || 0, to = Number(b.to) || Date.now() + 86400000;
+      const [oc] = await redis([["SMEMBERS", ordersSet(slug)]]);
+      const codes = oc || [], all = [];
+      for (let k = 0; k < codes.length; k += 200) {
+        const rows = (await redis([["MGET", ...codes.slice(k, k + 200).map((c) => ordKey(slug, c))]]))[0] || [];
+        rows.map(parse).filter(Boolean).forEach((o) => all.push(o));
+      }
+      const staffById = {}; (shop.staff || []).forEach((x) => { staffById[x.id] = x; });
+      const by = {};
+      all.forEach((o) => {
+        if (!o.seller || o.status === "cancelado" || !(o.invoice || o.invoiced)) return;
+        if (!isMgr && o.seller !== staff.id) return;
+        const at = (o.invoice && o.invoice.at) || o.created || 0;
+        if (at < from || at > to) return;
+        const cur = staffById[o.seller], rate = cur ? Number(cur.commission) || 0 : 0, fixedCom = cur && cur.fixed ? cur.fixed : {};
+        const g = by[o.seller] || (by[o.seller] = { id: o.seller, name: o.sellerName || o.seller, orders: [], total: 0, commission: 0, products: {} });
+        let oc = 0;
+        (o.items || []).forEach((it) => {
+          const qty = it.qty || 0, amount = (it.price || 0) * qty, fx = Number(fixedCom[String(it.id)]) || 0;
+          const com = fx > 0 ? fx * qty : Math.round(amount * rate / 100);
+          oc += com;
+          const key = String(it.id != null ? it.id : it.name);
+          const pr = g.products[key] || (g.products[key] = { id: it.id, name: it.name, qty: 0, amount: 0, commission: 0, fixed: fx > 0 ? fx : 0 });
+          pr.qty += qty; pr.amount += amount; pr.commission += com;
+        });
+        g.orders.push({ code: o.code, at, total: o.total || 0, commission: oc, cust: o.cust, name: ((o.invoice && o.invoice.name) || (o.billing || {}).name || ""), ticket: o.invoice ? o.invoice.no : "" });
+        g.total += o.total || 0; g.commission += oc;
+      });
+      const sellers = Object.keys(by).map((id) => {
+        const g = by[id], cur = staffById[id], rate = cur ? Number(cur.commission) || 0 : 0;
+        g.orders.sort((x, y) => x.at - y.at);
+        return { id, name: cur ? cur.name : g.name, removed: !cur, rate, orders: g.orders, count: g.orders.length, total: g.total, commission: g.commission, products: Object.keys(g.products).map((n) => g.products[n]).sort((x, y) => y.amount - x.amount) };
+      }).sort((x, y) => y.total - x.total);
+      return res.status(200).json({ sellers, from, to });
+    }
+
     if (b.action === "stafflist") {
       return res.status(200).json({ max: PLANS[planOf(shop)].staff, planName: PLANS[planOf(shop)].name, staff: (shop.staff || []).map(pubStaff) });
     }
@@ -48,7 +89,9 @@ module.exports = async (req, res) => {
         if (mine2 && mine2.length < 6) return res.status(400).json({ error: "La clave debe tener al menos 6 caracteres." });
         const pin = mine2 || crypto.randomBytes(5).toString("hex");
         const seq = (parseInt(shop.staffSeq, 10) || 0) + 1;
-        const rec = { id: "V" + seq, name, tel, user, pw: hashPw(pin), pwEnc: encText(pin), perms: perms(b.perms), active: true, created: Date.now() };
+        const com = pct(b.commission);
+        if (com == null) return res.status(400).json({ error: "La comisión debe ser un porcentaje entre 0 y 100." });
+        const rec = { id: "V" + seq, name, tel, user, commission: com, fixed: cleanFixed(b.fixed), pw: hashPw(pin), pwEnc: encText(pin), perms: perms(b.perms), active: true, created: Date.now() };
         await save(list.concat(rec), { staffSeq: seq });
         return res.status(200).json({ id: rec.id, user, pin });
       }
@@ -67,7 +110,9 @@ module.exports = async (req, res) => {
       }
       const name = clean(b.name, 60);
       if (name.length < 2) return res.status(400).json({ error: "Escribí el nombre de la persona." });
-      list[i] = Object.assign({}, list[i], { name, tel: clean(b.tel, 30), perms: perms(b.perms), active: b.active !== false });
+      const com2 = b.commission === undefined ? Number(list[i].commission) || 0 : pct(b.commission);
+      if (com2 == null) return res.status(400).json({ error: "La comisión debe ser un porcentaje entre 0 y 100." });
+      list[i] = Object.assign({}, list[i], { name, tel: clean(b.tel, 30), perms: perms(b.perms), active: b.active !== false, commission: com2, fixed: b.fixed === undefined ? list[i].fixed || {} : cleanFixed(b.fixed) });
       await save(list);
       return res.status(200).json({ ok: true });
     }
