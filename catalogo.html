@@ -257,6 +257,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 </div>
 
 <script>
+var SELLER = (new URLSearchParams(location.search).get("v") || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 12);
 var SLUG = ((location.pathname.match(/^\/c\/([a-z0-9-]+)/) || [])[1]) || new URLSearchParams(location.search).get("c") || "";
 var D = { name: "", admin: "", currency: "Gs.", orderTitle: "Nuevo pedido", billing: true, products: [] };
 var sel = {};
@@ -352,6 +353,7 @@ function orderMessage(codes) {
   var t = totals(), bill = D.billing !== false, title = D.orderTitle || "Nuevo pedido";
   var lines = ["*" + title + (codes ? " " + codes.order : "") + "*"];
   if (codes) lines.push("Código de cliente: " + codes.customer);
+  if (codes && codes.seller) lines.push("Vendedor: " + codes.seller);
   lines.push("");
   Object.keys(sel).forEach(function (k) { var p = byId(k); if (p) lines.push("• " + sel[k] + " x " + p.name + " — " + fmt(sel[k] * p.price)); });
   lines.push(""); lines.push("*Total: " + fmt(codes && codes.total != null ? codes.total : t.total) + "*"); lines.push("");
@@ -459,13 +461,13 @@ async function submitOrder() {
   var customer = altOn() ? { name: val("altName"), ruc: val("altRuc") } : { name: val("cliente"), ruc: val("ruc"), tel: val("tel"), dir: val("dir"), mail: val("mail"), map: val("mapa") };
   try {
     var r = await fetch("/api/order", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ c: SLUG, items: Object.keys(sel).map(function (k) { return { id: +k, qty: sel[k] }; }), customer: customer, customerCode: codeOk, notes: val("notas"), device: deviceId() }) });
+      body: JSON.stringify({ c: SLUG, items: Object.keys(sel).map(function (k) { return { id: +k, qty: sel[k] }; }), customer: customer, customerCode: codeOk, notes: val("notas"), device: deviceId(), v: SELLER }) });
     var d = {}; try { d = await r.json(); } catch (e) {}
     if (!r.ok) throw new Error(d.error || "No se pudo registrar el pedido.");
     lsSet("vl-c-" + SLUG, JSON.stringify(altOn() ? { code: d.customerCode } : Object.assign({}, customer, { code: d.customerCode })));
     document.getElementById("myOrders").hidden = D.portal === false;
     document.getElementById("myOrders").href = "/cliente?c=" + encodeURIComponent(SLUG);
-    finalMsg = orderMessage({ order: d.orderCode, customer: d.customerCode, total: d.total });
+    finalMsg = orderMessage({ order: d.orderCode, customer: d.customerCode, total: d.total, seller: d.seller });
     document.getElementById("oc").textContent = d.orderCode;
     document.getElementById("cc").textContent = d.customerCode;
     var wl = "https://wa.me/" + digits(D.admin) + "?text=" + encodeURIComponent(finalMsg);
