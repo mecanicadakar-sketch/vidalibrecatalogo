@@ -184,7 +184,7 @@ function editorCard(p, i, n) {
     return '<div class="thumb"><img src="' + esc(s) + '" alt="Foto ' + (k + 1) + '"><button type="button" data-act="rmimg" data-pid="' + p.id + '" data-i="' + k + '" aria-label="Quitar foto">×</button></div>';
   }).join("");
   var add = p.imgs.length < cfg.maxImgs ? '<label class="btn ghost small addfile" for="ph' + p.id + '">+ Agregar fotos<input type="file" accept="image/*" multiple id="ph' + p.id + '" data-pid="' + p.id + '"></label>' : "";
-  var del = confirmId === p.id
+  var del = me ? "" : confirmId === p.id
     ? '<button type="button" class="btn danger small" data-act="del" data-pid="' + p.id + '">Sí, eliminar este producto</button>'
     : '<button type="button" class="btn ghost danger small" data-act="del" data-pid="' + p.id + '">Eliminar producto</button>';
   return '<article class="card"><div class="edhead"><h2>Artículo ' + pcode(p.id) + '</h2><div class="mv"><button type="button" data-act="up" data-pid="' + p.id + '" aria-label="Subir"' + (i === 0 ? " disabled" : "") + '>↑</button><button type="button" data-act="down" data-pid="' + p.id + '" aria-label="Bajar"' + (i === n - 1 ? " disabled" : "") + ">↓</button></div></div>" +
@@ -404,14 +404,14 @@ function tabsHtml() {
   if (can("ped")) t.push(["ord", "Pedidos" + (ord.nuevos ? ' <span class="nb">' + ord.nuevos + "</span>" : "")]);
   if (isMgr()) t.push(["cust", "Clientes"]);
   if (can("fac")) t.push(["fac", "Facturado"]);
-  if (me) t.push(["send", "Enviar catálogo"]);
+  if (me) { t.push(["send", "Enviar catálogo"]); t.push(["mis", "Mis ventas"]); }
   if (isMgr()) t.push(["staff", "Personal"]);
   return '<div class="tabs">' + t.map(function (x) { return '<button type="button" data-act="tab-' + x[0] + '" class="' + (tab === x[0] ? "cur" : "") + '">' + x[1] + "</button>"; }).join("") + "</div>";
 }
 function appHtml() {
   return '<div class="top">' + brandHtml(me ? "Personal: " + esc(me.name) : cfg && cfg.num ? "Código Empresa: " + esc(cfg.num) : "Administrador") + '<div class="row">' + (alertsAvailable() && Notification.permission === "default" && can("ped") ? '<button class="btn ghost small" type="button" data-act="avisos">🔔 Activar avisos</button>' : "") + '<button class="btn ghost small" type="button" data-act="logout">Salir</button></div></div>' +
     tabsHtml() +
-    (tab === "cat" ? catHtml() : tab === "fac" ? facHtml() : tab === "send" ? sendTab() : tab === "staff" ? staffHtml() : ordersHtml(tab));
+    (tab === "cat" ? catHtml() : tab === "fac" ? facHtml() : tab === "send" ? sendTab() : tab === "mis" ? salesHtml() : tab === "staff" ? staffHtml() : ordersHtml(tab));
 }
 function catHtml() {
   var h = '<div class="savebar"><div class="row1"><strong>Mi catálogo</strong><button class="btn small" type="button" id="saveBtn" data-act="save">Guardar y publicar</button></div><p class="status" id="status" role="status"></p></div>';
@@ -437,7 +437,7 @@ function catHtml() {
 
     cfg.products.map(function (p, i) { return editorCard(p, i, cfg.products.length); }).join("") +
     (cfg.products.length >= cfg.max ? '<p class="status warn" role="status">' + esc(cfg.planName) + ": llegaste al límite de " + cfg.max + ' artículos. Para cargar más, pedí un plan mayor.</p>' : '<p class="note">' + esc(cfg.planName) + ": " + cfg.products.length + " de " + (cfg.max >= 1000 ? "ilimitados" : cfg.max) + " artículos.</p>") +
-    '<button class="btn" type="button" data-act="add"' + (cfg.products.length >= cfg.max ? " disabled" : "") + ">+ Agregar producto</button>";
+    (me ? '<p class="note">Podés editar los datos y las fotos de los productos. Agregar o eliminar productos lo hace el gerente.</p>' : '<button class="btn" type="button" data-act="add"' + (cfg.products.length >= cfg.max ? " disabled" : "") + ">+ Agregar producto</button>");
   if (isMgr()) h += sendSection();
   return h;
 }
@@ -720,12 +720,71 @@ async function myPw() {
     el.value = ""; if (ms) { ms.textContent = "Listo, tu clave nueva ya está activa."; ms.className = "status ok"; }
   } catch (e) { if (ms) { ms.textContent = e.message; ms.className = "status bad"; } }
 }
+var sales = { from: "", to: "", loading: false, err: "", data: null, open: {} };
+function pad2(n) { return ("0" + n).slice(-2); }
+function dstr(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+function salesDefaults() { if (!sales.from) { var n = new Date(); sales.from = dstr(new Date(n.getFullYear(), n.getMonth(), 1)); sales.to = dstr(n); } }
+async function fetchSales() { // trae el reporte sin redibujar (así no se pisan las cajas que se están escribiendo)
+  salesDefaults();
+  var f = document.getElementById("sfrom"), t = document.getElementById("sto");
+  if (f && f.value) sales.from = f.value; if (t && t.value) sales.to = t.value;
+  var a = new Date(sales.from + "T00:00:00").getTime(), z = new Date(sales.to + "T23:59:59").getTime();
+  if (!(a <= z)) { sales.err = "Revisá las fechas: «Desde» no puede ser posterior a «Hasta»."; return; }
+  sales.err = "";
+  try { var d = await oapi({ action: "salesreport", from: a, to: z }); sales.data = d.sellers || []; }
+  catch (e) { sales.err = e.message; }
+}
+async function loadSales() { sales.loading = true; render(); await fetchSales(); sales.loading = false; render(); }
+function salesTotals() { var t = { count: 0, total: 0, commission: 0 }; (sales.data || []).forEach(function (x) { t.count += x.count; t.total += x.total; t.commission += x.commission; }); return t; }
+function salesHtml() {
+  salesDefaults();
+  var h = '<section class="card"><h2>' + (isMgr() ? "Ventas y comisiones" : "Mis ventas") + '</h2><p class="note">Cuentan solo los pedidos <b>facturados a nombre del vendedor</b>, sin los cancelados. La fecha es la de la factura.</p>' +
+    '<div class="two"><label class="f" for="sfrom">Desde<input type="date" id="sfrom" value="' + esc(sales.from) + '"></label><label class="f" for="sto">Hasta<input type="date" id="sto" value="' + esc(sales.to) + '"></label></div>' +
+    '<button class="btn small" type="button" data-act="salesload">' + (sales.loading ? "Cargando…" : "Ver ventas") + "</button>";
+  if (sales.err) h += '<p class="status bad" role="status">' + esc(sales.err) + "</p>";
+  if (sales.data) {
+    if (!sales.data.length) h += '<p class="note">No hay ventas facturadas en ese período.</p>';
+    else {
+      var tt = salesTotals();
+      h += '<p class="status ok" role="status">' + tt.count + (tt.count === 1 ? " pedido facturado" : " pedidos facturados") + " · " + fmtMoney(tt.total) + (isMgr() ? " · <b>Comisiones: " + fmtMoney(tt.commission) + "</b>" : "") + "</p>" +
+        '<div class="row"><button class="btn ghost small" type="button" data-act="salesprint">🖨 Imprimir</button><button class="btn ghost small" type="button" data-act="salespdf">⬇ PDF</button><button class="btn ghost small" type="button" data-act="salescsv">Excel (CSV)</button></div><p class="status" id="sres" role="status"></p>';
+      h += sales.data.map(function (x) {
+        var open = !!sales.open[x.id];
+        return '<article class="card"><div class="edhead"><h2>' + esc(x.name) + (x.removed ? " (eliminado)" : "") + '</h2><span class="pill">' + x.count + (x.count === 1 ? " pedido" : " pedidos") + "</span></div>" +
+          '<div class="kv"><span>Vendido</span><span>' + fmtMoney(x.total) + "</span><span>Comisión</span><span><b>" + fmtMoney(x.commission) + "</b> (" + x.rate + "% + montos fijos)</span></div>" +
+          '<button class="btn ghost small" type="button" data-act="salesopen" data-id="' + esc(x.id) + '">' + (open ? "Ocultar detalle" : "Ver detalle") + "</button>" +
+          (open ? '<p class="note" style="margin-top:8px"><b>Productos vendidos</b></p><ul class="lines">' + x.products.map(function (p) { return "<li>" + p.qty + " x " + esc(p.name) + " — " + fmtMoney(p.amount) + " · comisión " + fmtMoney(p.commission) + (p.fixed ? " (fijo " + fmtMoney(p.fixed) + " c/u)" : " (" + x.rate + "%)") + "</li>"; }).join("") + "</ul>" +
+            '<p class="note"><b>Pedidos facturados</b></p><ul class="lines">' + x.orders.map(function (o) { return "<li>" + esc(o.code) + (o.ticket ? " · " + esc(o.ticket) : "") + " · " + esc(fmtDate(o.at)) + " · " + esc(o.name || o.cust) + " — " + fmtMoney(o.total) + " · comisión " + fmtMoney(o.commission) + "</li>"; }).join("") + "</ul>" : "") + "</article>";
+      }).join("");
+    }
+  }
+  return h + "</section>";
+}
+function salesReport() {
+  var tt = salesTotals();
+  return {
+    shop: cfg.name, title: "Ventas y comisiones", filename: "comisiones-" + slug + "-" + sales.from + "_" + sales.to + ".pdf",
+    subtitle: "Del " + sales.from + " al " + sales.to + " · solo pedidos facturados, sin cancelados · generado el " + fmtDate(Date.now()),
+    orders: sales.data.map(function (x) {
+      return { head: x.name + (x.removed ? " (eliminado)" : "") + " · " + x.rate + "% + montos fijos", date: "", status: x.count + (x.count === 1 ? " pedido facturado" : " pedidos facturados"), who: "",
+        lines: x.products.map(function (p) { return p.qty + " x " + p.name + " — " + fmtMoney(p.amount) + " · comisión " + fmtMoney(p.commission) + (p.fixed ? " (fijo " + fmtMoney(p.fixed) + " c/u)" : " (" + x.rate + "%)"); }), note: "Pedidos: " + x.orders.map(function (o) { return o.code; }).join(", "),
+        total: fmtMoney(x.total) + " → comisión " + fmtMoney(x.commission) };
+    }),
+    grand: isMgr() ? fmtMoney(tt.commission) : "", grandLabel: "Total comisiones a pagar"
+  };
+}
+function salesCsv() {
+  var rows = [["Vendedor", "Comisión %", "Pedido", "Ticket", "Fecha factura", "Cliente", "Total pedido", "Comisión del pedido"]];
+  sales.data.forEach(function (x) { x.orders.forEach(function (o) { rows.push([x.name, x.rate, o.code, o.ticket, fmtDate(o.at), o.name || o.cust, o.total, o.commission]); }); });
+  downloadCsv("comisiones-" + slug + "-" + sales.from + "_" + sales.to + ".csv", rows);
+}
 var PERM_LABELS = [["cat", "Catálogo"], ["ped", "Pedidos"], ["fac", "Facturación"]];
 function permChecks(prefix, perms) {
   return '<div class="f">Puede usar<div class="row">' + PERM_LABELS.map(function (x) {
     return '<label class="check" for="' + prefix + x[0] + '"><input type="checkbox" id="' + prefix + x[0] + '"' + (perms && perms[x[0]] ? " checked" : "") + "> " + x[1] + "</label>";
   }).join("") + "</div></div>";
 }
+function readFixed() { var o = {}; cfg.products.forEach(function (p) { var el = document.getElementById("sef" + p.id); var n = el ? parseInt(digits(el.value), 10) || 0 : 0; if (n > 0) o[p.id] = n; }); return o; }
 function readPerms(prefix) { var o = {}; PERM_LABELS.forEach(function (x) { var el = document.getElementById(prefix + x[0]); o[x[0]] = !!(el && el.checked); }); return o; }
 function staffMsgText(u, pin, name) {
   return "¡Hola" + (name ? " " + name : "") + "! Estos son tus datos para trabajar con el catálogo de " + cfg.name + ":\n\nPanel: " + location.origin + "/admin\nN.º de comercio: " + (cfg.num || "") + "\nUsuario: " + u + "\nClave: " + pin +
@@ -745,6 +804,7 @@ function staffHtml() {
       '<label class="f" for="snTel">Teléfono / WhatsApp<input type="tel" id="snTel" autocomplete="off" placeholder="0981 123 456"></label>' +
       '<label class="f" for="snUser">Usuario (3 a 20 letras o números)<input type="text" id="snUser" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false"></label>' +
       '<label class="f" for="snPin">Clave (vacía = se genera sola)<input type="text" id="snPin" maxlength="40" autocomplete="off"></label>' +
+      '<label class="f" for="snCom">Comisión por ventas facturadas (%)<input type="text" inputmode="decimal" id="snCom" maxlength="6" autocomplete="off" placeholder="Ej: 5"></label>' +
       permChecks("snp_", { ped: true }) +
       '<button class="btn small" type="button" data-act="staffadd">Crear usuario</button>';
     if (stf.created) {
@@ -753,16 +813,19 @@ function staffHtml() {
     }
   }
   h += "</section>";
-  return h + stf.list.map(function (x) {
+  return h + salesHtml() + stf.list.map(function (x) {
     var head = '<article class="card"><div class="edhead"><h2>' + esc(x.name) + '</h2><span class="pill' + (x.active ? " ok" : "") + '">' + (x.active ? "Activo" : "Desactivado") + "</span></div>";
     if (stf.editing === x.id) {
       return head + '<label class="f" for="seName">Nombre<input type="text" id="seName" maxlength="60" value="' + esc(x.name) + '"></label>' +
-        '<label class="f" for="seTel">Teléfono / WhatsApp<input type="tel" id="seTel" value="' + esc(x.tel) + '"></label>' + permChecks("sep_", x.perms) +
+        '<label class="f" for="seTel">Teléfono / WhatsApp<input type="tel" id="seTel" value="' + esc(x.tel) + '"></label>' +
+        '<label class="f" for="seCom">Comisión por ventas facturadas (%) — solo de esta persona<input type="text" inputmode="decimal" id="seCom" maxlength="6" value="' + esc(x.commission || "") + '"></label>' + permChecks("sep_", x.perms) +
+        '<div class="f">Montos fijos por unidad (opcional)<p class="note">Para los productos que a esta persona se le pagan con un monto fijo por unidad en vez del porcentaje. Vacío = usa su porcentaje.</p></div>' +
+        (cfg.products.length ? cfg.products.map(function (p) { return '<label class="f" for="sef' + p.id + '">' + esc(pcode(p.id) + " · " + (p.name || "Sin título")) + " (" + fmtMoney(p.price) + ')<input type="text" inputmode="numeric" id="sef' + p.id + '" data-sef="' + p.id + '" value="' + esc((x.fixed || {})[p.id] || "") + '" placeholder="Gs. por unidad"></label>'; }).join("") : '<p class="note">Todavía no cargaste productos.</p>') +
         '<div class="row"><button class="btn small" type="button" data-act="staffsave" data-id="' + esc(x.id) + '">Guardar</button><button class="btn ghost small" type="button" data-act="staffcancel">Cancelar</button></div></article>';
     }
     var pn = PERM_LABELS.filter(function (p) { return x.perms && x.perms[p[0]]; }).map(function (p) { return p[1]; });
     var pin = stf.pins[x.id];
-    return head + '<div class="kv"><span>Usuario</span><span>' + esc(x.user) + "</span><span>Teléfono</span><span>" + esc(x.tel || "—") + "</span><span>Puede usar</span><span>" + esc(pn.length ? pn.join(", ") : "Solo enviar catálogo") + "</span></div>" +
+    return head + '<div class="kv"><span>Usuario</span><span>' + esc(x.user) + "</span><span>Teléfono</span><span>" + esc(x.tel || "—") + "</span><span>Puede usar</span><span>" + esc(pn.length ? pn.join(", ") : "Solo enviar catálogo") + "</span><span>Comisión</span><span>" + (x.commission || 0) + "%" + (Object.keys(x.fixed || {}).length ? " + montos fijos en " + Object.keys(x.fixed).length + (Object.keys(x.fixed).length === 1 ? " producto" : " productos") : "") + "</span></div>" +
       (pin ? '<p class="status ok" role="status">Usuario: <b>' + esc(x.user) + "</b> · Clave: <b>" + esc(pin) + "</b></p>" + (waHref(x.tel, "x") ? '<a class="btn small" target="_blank" rel="noopener" href="' + esc(waHref(x.tel, staffMsgText(x.user, pin, x.name))) + '">Enviar datos por WhatsApp</a>' : "") : "") +
       (!pin && !x.canView ? '<p class="note">Cambió su clave: ya no se puede ver. Si la olvidó, generá una nueva.</p>' : "") +
       '<div class="row">' + (x.canView && !pin ? '<button class="btn ghost small" type="button" data-act="staffshow" data-id="' + esc(x.id) + '">Ver clave</button>' : "") +
@@ -777,16 +840,17 @@ async function loadStaff() {
   stf.loading = true; stf.err = ""; render();
   try { var d = await oapi({ action: "stafflist" }); stf.list = d.staff || []; stf.max = d.max || 0; stf.planName = d.planName || ""; stf.loaded = true; }
   catch (e) { stf.err = e.message; }
+  if (!sales.data && stf.max && !stf.err) await fetchSales();
   stf.loading = false; render();
 }
 async function staffAct(act, id) {
   var v = function (i) { var el = document.getElementById(i); return el ? el.value.trim() : ""; };
   try {
     if (act === "staffadd") {
-      var d = await oapi({ action: "staffadd", name: v("snName"), tel: v("snTel"), user: v("snUser"), pin: v("snPin"), perms: readPerms("snp_") });
+      var d = await oapi({ action: "staffadd", name: v("snName"), tel: v("snTel"), user: v("snUser"), pin: v("snPin"), commission: v("snCom"), perms: readPerms("snp_") });
       stf.created = { user: v("snUser").toLowerCase(), pin: d.pin, name: v("snName"), tel: v("snTel") };
     } else if (act === "staffsave") {
-      await oapi({ action: "staffedit", id: id, name: v("seName"), tel: v("seTel"), perms: readPerms("sep_"), active: (stf.list.filter(function (x) { return x.id === id; })[0] || {}).active !== false }); stf.editing = "";
+      await oapi({ action: "staffedit", id: id, name: v("seName"), tel: v("seTel"), commission: v("seCom"), fixed: readFixed(), perms: readPerms("sep_"), active: (stf.list.filter(function (x) { return x.id === id; })[0] || {}).active !== false }); stf.editing = "";
     } else if (act === "stafftoggle") {
       var x = stf.list.filter(function (y) { return y.id === id; })[0];
       await oapi({ action: "staffedit", id: id, name: x.name, tel: x.tel, perms: x.perms, active: !x.active });
@@ -798,6 +862,7 @@ async function staffAct(act, id) {
     }
     stf.err = "";
     var d2 = await oapi({ action: "stafflist" }); stf.list = d2.staff || []; stf.max = d2.max || 0;
+    if ((act === "staffsave" || act === "stafftoggle") && sales.data) await fetchSales();
   } catch (e) { stf.err = e.message; }
   render();
 }
@@ -854,6 +919,12 @@ document.addEventListener("click", function (e) {
   if (act === "tab-cat") { tab = "cat"; render(); return; }
   if (act === "tab-send") { tab = "send"; if (!ord.loaded) loadOrders(); else render(); return; }
   if (act === "tab-staff") { tab = "staff"; if (!stf.loaded) loadStaff(); else render(); return; }
+  if (act === "tab-mis") { tab = "mis"; loadSales(); return; }
+  if (act === "salesload") { loadSales(); return; }
+  if (act === "salesopen") { var sid = b.getAttribute("data-id"); sales.open[sid] = !sales.open[sid]; render(); return; }
+  if (act === "salesprint") { VLReport.print(salesReport()); return; }
+  if (act === "salespdf") { var sr = document.getElementById("sres"); if (sr) sr.textContent = "Generando PDF…"; VLReport.pdf(salesReport(), function (er) { var r4 = document.getElementById("sres"); if (r4) { r4.textContent = er ? er.message : "PDF descargado."; r4.className = "status " + (er ? "bad" : "ok"); } }); return; }
+  if (act === "salescsv") { salesCsv(); return; }
   if (act === "mypw") { myPw(); return; }
   if (act === "staffadd" || act === "staffsave" || act === "stafftoggle" || act === "staffshow" || act === "staffreset" || act === "staffdel") { staffAct(act, b.getAttribute("data-id")); return; }
   if (act === "staffedit") { stf.editing = b.getAttribute("data-id"); render(); return; }
@@ -905,7 +976,7 @@ document.addEventListener("click", function (e) {
   if (act === "login") { doLogin(); }
   else if (act === "staffmode") { staffMode = !staffMode; loginErr = ""; var sv = (document.getElementById("slug") || {}).value; if (sv) lastSlug = sv; render(); }
   else if (act === "rmlogo") { cfg.logoData = ""; cfg.removeLogo = true; markDirty(); render(); }
-  else if (act === "logout") { stopPolling(); fac = { cust: "", ord: "", data: null, err: "", busy: false, name: "", ruc: "", tel: "", pay: "Efectivo", note: "" }; cfg = null; pw = ""; me = null; staffMode = false; staffUser = ""; stf = { loaded: false, loading: false, err: "", list: [], max: 0, planName: "", created: null, editing: "", delFor: "", pins: {}, msg: "" }; tab = "cat"; ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {}, pins: {} }; try { sessionStorage.removeItem(PW_KEY); } catch (er) {} render(); }
+  else if (act === "logout") { stopPolling(); fac = { cust: "", ord: "", data: null, err: "", busy: false, name: "", ruc: "", tel: "", pay: "Efectivo", note: "" }; cfg = null; pw = ""; me = null; staffMode = false; staffUser = ""; sales = { from: "", to: "", loading: false, err: "", data: null, open: {} }; stf = { loaded: false, loading: false, err: "", list: [], max: 0, planName: "", created: null, editing: "", delFor: "", pins: {}, msg: "" }; tab = "cat"; ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {}, pins: {} }; try { sessionStorage.removeItem(PW_KEY); } catch (er) {} render(); }
   else if (act === "save") { save(); }
   else if (act === "add") {
     cfg.products.push({ id: nextId(), name: "", desc: "", price: 0, old: 0, offer: "", imgs: [] }); markDirty(); render();
