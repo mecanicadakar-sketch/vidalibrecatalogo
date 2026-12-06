@@ -1,5 +1,1002 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vida Libre Catálogo</title>
-<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="/img/favicon-16.png"><link rel="apple-touch-icon" href="/img/apple-touch-icon.png"><link rel="manifest" href="/img/site.webmanifest"><meta name="theme-color" content="#0f7a52">
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef2f0;color:#14211c;font:16px/1.5 system-ui,sans-serif;padding:24px}main{max-width:420px;text-align:center}.logo{display:block;width:min(280px,70vw);height:auto;margin:0 auto 20px}h1{font-size:1.4rem;margin:0 0 8px}p{color:#5b6b64;margin:0 0 16px}.acts{display:flex;flex-direction:column;gap:12px;margin-top:6px}a.b{display:block;text-decoration:none;font-weight:600;color:#fff;border-radius:12px;padding:14px 20px}a.or{background:#d95700}a.gr{background:#0f7a52}a.bl{background:#0b6bc2}@media(prefers-color-scheme:dark){body{background:#0f1714;color:#e8efec}p{color:#9fb0a8}a.or{background:#ff8a3d;color:#2a1200}a.gr{background:#3ccf91;color:#06281a}a.bl{background:#5aa9f0;color:#06210f}}</style></head>
-<body><main><img class="logo" src="/img/logo.png" alt="Vida Libre Catálogo" width="280" height="275"><h1>Catálogos en línea</h1><p>Pedile a tu comercio el enlace de su catálogo para ver los productos y hacer tu pedido por WhatsApp.</p><nav class="acts"><a class="b or" href="/admin">Acceso: Gerente / Personal</a><a class="b gr" href="/cliente">Soy cliente: ver mis pedidos</a><a class="b bl" href="/planes">Adquirir la App</a></nav></main></body></html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Panel del comercio</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="/img/favicon-16.png"><link rel="apple-touch-icon" href="/img/apple-touch-icon.png"><link rel="manifest" href="/img/site.webmanifest"><meta name="theme-color" content="#0f7a52">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+:root {
+  --bg: #eef2f0; --surface: #ffffff; --fg: #14211c; --muted: #5b6b64; --line: #d9e1dd;
+  --accent: #0f7a52; --accent-fg: #ffffff; --accent-soft: #e0f2ea; --danger: #b3261e;
+  --green: #1b8f3a; --orange: #f26200;
+  --shadow: 0 1px 2px rgba(20,33,28,.08), 0 6px 18px rgba(20,33,28,.06);
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f1714; --surface: #17211d; --fg: #e8efec; --muted: #9fb0a8; --line: #2a3832;
+    --accent: #3ccf91; --accent-fg: #06281a; --accent-soft: #163a2b; --danger: #ff8a80;
+    --green: #4fd36f; --orange: #ff8a3d; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.3); color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.45;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(32px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.wrap { max-width: 520px; margin-inline: auto; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-block: 6px; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand img { width: 40px; height: auto; display: block; flex: none; }
+.brand b { font-family: var(--font-display); font-size: 1.05rem; overflow-wrap: anywhere; }
+.brand .mono { width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; font: 700 1.1rem var(--font-display); }
+.logoRow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.logoPrev { width: 64px; height: 64px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); display: grid; place-items: center; overflow: hidden; }
+.logoPrev img { width: 100%; height: 100%; object-fit: contain; }
+input[type=color] { width: 56px; height: 44px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); cursor: pointer; }
+.colorRow { display: flex; align-items: center; gap: 10px; }
+.check { display: flex; align-items: center; gap: 10px; font-weight: 600; min-height: 44px; }
+.check input { width: 22px; height: 22px; accent-color: var(--accent); }
+.brand small { display: block; color: var(--muted); font-size: .75rem; }
+h2 { font-family: var(--font-display); font-size: 1.05rem; margin: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.f { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: .85rem; }
+select { font: 400 1rem var(--font-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabs button { flex: 1 1 auto; min-width: 0; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 10px; padding: 8px; font: 600 .85rem var(--font-body); cursor: pointer; min-height: 42px; }
+.tabs button.cur { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.tk { background: #fff; color: #111; border: 1px dashed #888; border-radius: 8px; padding: 14px; font: .85rem/1.5 ui-monospace, Menlo, Consolas, monospace; display: flex; flex-direction: column; gap: 4px; }
+.tk hr { border: 0; border-top: 1px dashed #888; margin: 6px 0; width: 100%; }
+.tkc { text-align: center; }
+.tkr { display: flex; justify-content: space-between; gap: 8px; }
+.avisoPedido { position: fixed; bottom: 20px; right: 20px; z-index: 9999; max-width: min(92vw, 340px); background: #1b5e20; color: #fff; padding: 14px 18px; border-radius: 8px; font-family: sans-serif; display: flex; align-items: center; gap: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.35); cursor: pointer; animation: avIn .25s ease-out; }
+.avisoPedido b { display: block; font-size: 1.05rem; }
+.avisoPedido small { display: block; opacity: .9; font-size: .8rem; margin-top: 2px; }
+.avisoPedido svg { flex: none; width: 34px; height: 34px; transform-origin: 50% 8%; animation: avRing .6s ease-in-out 3; }
+@keyframes avIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes avRing { 0%,100% { transform: rotate(0); } 25% { transform: rotate(18deg); } 75% { transform: rotate(-18deg); } }
+.nb { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 4px; border-radius: 99px; background: #d93025; color: #fff; font-size: .72rem; line-height: 18px; }
+.pill.ok { background: var(--accent); color: var(--accent-fg); }
+.pill { display: inline-block; border-radius: 99px; padding: 2px 10px; font-size: .75rem; font-weight: 600; background: var(--accent-soft); }
+.lines { margin: 0; padding-left: 18px; font-size: .88rem; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: .88rem; }
+.kv span:nth-child(odd) { color: var(--muted); }
+.kv span { overflow-wrap: anywhere; }
+input[type=text], input[type=password], input[type=tel], input[type=search], textarea {
+  font: 400 1rem var(--font-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
+textarea { resize: vertical; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 12px;
+  padding: 12px 18px; font: 600 .95rem var(--font-body); cursor: pointer; min-height: 46px; text-decoration: none; }
+.btn.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+.btn.danger { color: var(--danger); }
+.btn.small { min-height: 38px; padding: 8px 12px; font-size: .85rem; }
+.btn[disabled] { opacity: .5; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, label:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.savebar { position: sticky; top: 0; z-index: 5; background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.savebar .row1 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.status { margin: 0; font-size: .82rem; color: var(--muted); min-height: 1.2em; }
+.status.bad { color: var(--danger); font-weight: 600; }
+.status.ok { color: var(--accent); font-weight: 600; }
+.status.warn { color: var(--orange); font-weight: 600; }
+.note { color: var(--muted); font-size: .82rem; margin: 0; }
+.edhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mv { display: flex; gap: 6px; }
+.mv button { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; font-size: 1rem; }
+.mv button[disabled] { opacity: .4; cursor: default; }
+.thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.thumb { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb button { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(0,0,0,.65); color: #fff; font-size: 1rem; cursor: pointer; }
+.addfile { position: relative; cursor: pointer; width: fit-content; }
+.addfile input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.login { margin-top: 12vh; text-align: center; align-items: stretch; }
+.login .brand { justify-content: center; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.row .btn { flex: 1 1 150px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Toque naranja de la marca (bordes de ventanas y foco) */
+.card{border:1.5px solid color-mix(in srgb,var(--orange,#f26200) 55%,var(--line))}
+.top{border-bottom:2px solid var(--orange,#f26200);padding-bottom:10px;margin-bottom:6px}
+label:focus-within{outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--orange,#f26200);outline:2px solid color-mix(in srgb,var(--orange,#f26200) 35%,transparent);outline-offset:0}
+</style><script src="/eye.js" defer></script></head>
+<body>
+<div id="app" class="wrap"></div>
+<script src="/report.js"></script>
+<script>
+var app = document.getElementById("app");
+var PW_KEY = "vl-admin-pw", SLUG_KEY = "vl-admin-slug";
+var tab = "cat", ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {}, pins: {}, created: null }, openOrder = "", q = "", lastSlug = "", slug = "", pw = "", cfg = null, dirty = false, busy = false, msg = "", msgKind = "", confirmId = null, loginErr = "", loading = false, rcpt = "";
+var sendMsg = "", sendEdited = false;
+var SEP = "\u001f", me = null, staffMode = false, staffUser = "", stf = { loaded: false, loading: false, err: "", list: [], max: 0, planName: "", created: null, editing: "", delFor: "", pins: {}, msg: "" };
+function isMgr() { return !me; }
+function can(p) { return !me || !!(me.perms && me.perms[p]); }
+function firstTab() { if (!me) return "cat"; return can("cat") ? "cat" : can("ped") ? "ord" : can("fac") ? "fac" : "send"; }
+function defaultMsg() { return "¡Hola! Te comparto el catálogo de " + (cfg ? cfg.name : "") + ". Elegí tus productos, completá tus datos y enviame el pedido." + (me ? " Te atiende " + me.name + "." : ""); }
+function syncMsg() { if (sendEdited) return; sendMsg = defaultMsg(); var t = document.getElementById("smsg"); if (t) t.value = sendMsg; updateSend(); }
+
+function digits(s) { return String(s == null ? "" : s).replace(/\D/g, ""); }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function okImg(s) { return typeof s === "string" && (s.indexOf("data:image/") === 0 || s.indexOf("/api/img?") === 0); }
+function byId(id) { return cfg.products.filter(function (p) { return String(p.id) === String(id); })[0]; }
+function nextId() { var m = Math.max(cfg.seq || 0, cfg.products.reduce(function (m, p) { return Math.max(m, p.id); }, 0)) + 1; cfg.seq = m; return m; }
+function pcode(id) { return 'P-' + ('0000' + id).slice(-4); }
+function catalogUrl() { return location.origin + "/c/" + ((cfg && cfg.link) || slug) + (me ? "?v=" + encodeURIComponent(me.id) : ""); }
+
+async function api(path, opts) {
+  var r = await fetch(path, opts);
+  var body = null; try { body = await r.json(); } catch (e) {}
+  if (!r.ok) { var err = new Error((body && body.error) || "Error " + r.status); err.status = r.status; throw err; }
+  return body;
+}
+function takeCatalog(d) {
+  cfg = {
+    name: d.name || "", color: d.color || "#0f7a52", admin: digits(d.admin), logo: d.logo || "", logoData: "", removeLogo: false,
+    subtitle: d.subtitle || "Catálogo", welcome: d.welcome || "", currency: d.currency || "Gs.", orderTitle: d.orderTitle || "Nuevo pedido", billing: d.billing !== false, newPassword: "", planName: d.planName || "", num: d.num || "", seq: d.seq || 0, link: d.link || "", ruc: d.ruc || "", dir: d.dir || "", tel: d.tel || "", max: d.maxProducts || 1000, maxImgs: d.maxImgs || 3, portal: d.portal !== false,
+    products: (d.products || []).map(function (p) {
+      return { id: p.id, name: p.name || "", desc: p.desc || "", price: p.price || 0, old: p.old || 0, offer: p.offer || "", imgs: (p.imgs || []).filter(okImg).slice(0, d.maxImgs || 3) };
+    })
+  };
+}
+async function enter(shopSlug, password) {
+  loginErr = "";
+  shopSlug = String(shopSlug || "").trim(); lastSlug = shopSlug;
+  try {
+    var lg = await api("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: shopSlug, password: password }) });
+    slug = lg.slug; lastSlug = lg.num || shopSlug; pw = password; me = lg.role === "staff" ? lg.me : null;
+    if (me) { var ix = password.indexOf(SEP); staffUser = ix > 0 ? password.slice(0, ix) : ""; } try { sessionStorage.setItem(PW_KEY, pw); sessionStorage.setItem(SLUG_KEY, lg.num || shopSlug); localStorage.setItem(SLUG_KEY, lg.num || shopSlug); } catch (e) {}
+    loading = true; render();
+    takeCatalog(await api("/api/catalog?c=" + encodeURIComponent(slug), { cache: "no-store" }));
+    sendEdited = false; sendMsg = defaultMsg(); tab = firstTab();
+    loading = false; dirty = false; msg = ""; msgKind = ""; render();
+    if (!ord.loaded) loadOrders();
+    startPolling();
+  } catch (e) {
+    loading = false; pw = ""; cfg = null; me = null; try { sessionStorage.removeItem(PW_KEY); } catch (e2) {}
+    loginErr = e.message; render();
+  }
+}
+
+function brandHtml(sub) {
+  var logo = cfg && cfg.logoData ? cfg.logoData : (cfg && !cfg.removeLogo ? cfg.logo : "");
+  var mark = logo ? '<img src="' + esc(logo) + '" alt="">' : '<span class="mono" aria-hidden="true">' + esc(((cfg && cfg.name) || "P").charAt(0).toUpperCase()) + "</span>";
+  return '<div class="brand">' + mark + "<div><b>" + esc((cfg && cfg.name) || "Panel del comercio") + "</b><small>" + sub + "</small></div></div>";
+}
+function doLogin() {
+  var u = staffMode ? (document.getElementById("usr").value || "").trim().toLowerCase() : "", p = document.getElementById("pw").value;
+  if (staffMode && !u) { loginErr = "Escribí tu usuario."; render(); return; }
+  staffUser = u; enter(document.getElementById("slug").value, u ? u + SEP + p : p);
+}
+function savedSlug() { if (lastSlug) return lastSlug; try { return localStorage.getItem(SLUG_KEY) || ""; } catch (e) { return ""; } }
+function loginHtml() {
+  return '<section class="card login"><div class="brand"><div><b>Panel del comercio</b><small>Ingresá con los datos que te dieron</small></div></div><h2>Ingresar</h2>' +
+    '<label class="f" for="slug">N.º de comercio<input type="text" id="slug" autocapitalize="characters" autocomplete="username" value="' + esc(savedSlug()) + '" placeholder="ej: CMX-48213"></label>' +
+    (staffMode ? '<label class="f" for="usr">Tu usuario (personal)<input type="text" id="usr" autocapitalize="none" autocomplete="username" spellcheck="false" value="' + esc(staffUser) + '"></label>' : "") +
+    '<label class="f" for="pw">Clave<input type="password" id="pw" autocomplete="current-password"></label>' +
+    '<p class="status bad" role="status">' + esc(loginErr) + "</p>" +
+    '<button class="btn" type="button" data-act="login">Entrar</button>' +
+    '<button class="btn ghost" type="button" data-act="staffmode">' + (staffMode ? "Soy el gerente" : "Soy personal (entro con usuario)") + "</button>" +
+    '<a class="btn ghost" href="/" style="text-align:center;text-decoration:none">← Volver al inicio</a></section>';
+}
+function editorCard(p, i, n) {
+  var thumbs = p.imgs.map(function (s, k) {
+    return '<div class="thumb"><img src="' + esc(s) + '" alt="Foto ' + (k + 1) + '"><button type="button" data-act="rmimg" data-pid="' + p.id + '" data-i="' + k + '" aria-label="Quitar foto">×</button></div>';
+  }).join("");
+  var add = p.imgs.length < cfg.maxImgs ? '<label class="btn ghost small addfile" for="ph' + p.id + '">+ Agregar fotos<input type="file" accept="image/*" multiple id="ph' + p.id + '" data-pid="' + p.id + '"></label>' : "";
+  var del = me ? "" : confirmId === p.id
+    ? '<button type="button" class="btn danger small" data-act="del" data-pid="' + p.id + '">Sí, eliminar este producto</button>'
+    : '<button type="button" class="btn ghost danger small" data-act="del" data-pid="' + p.id + '">Eliminar producto</button>';
+  return '<article class="card"><div class="edhead"><h2>Artículo ' + pcode(p.id) + '</h2><div class="mv"><button type="button" data-act="up" data-pid="' + p.id + '" aria-label="Subir"' + (i === 0 ? " disabled" : "") + '>↑</button><button type="button" data-act="down" data-pid="' + p.id + '" aria-label="Bajar"' + (i === n - 1 ? " disabled" : "") + ">↓</button></div></div>" +
+    '<label class="f" for="n' + p.id + '">Título del producto<input type="text" id="n' + p.id + '" data-field="name" data-pid="' + p.id + '" value="' + esc(p.name) + '"></label>' +
+    '<label class="f" for="d' + p.id + '">Descripción<textarea id="d' + p.id + '" rows="3" data-field="desc" data-pid="' + p.id + '">' + esc(p.desc) + "</textarea></label>" +
+    '<div class="two"><label class="f" for="p' + p.id + '">Precio (Gs.)<input type="text" inputmode="numeric" id="p' + p.id + '" data-field="price" data-pid="' + p.id + '" value="' + (p.price || "") + '" placeholder="150000"></label>' +
+    '<label class="f" for="o' + p.id + '">Precio anterior (opcional)<input type="text" inputmode="numeric" id="o' + p.id + '" data-field="old" data-pid="' + p.id + '" value="' + (p.old || "") + '" placeholder="180000"></label></div>' +
+    '<label class="f" for="f' + p.id + '">Oferta o descuento (opcional)<input type="text" id="f' + p.id + '" data-field="offer" data-pid="' + p.id + '" value="' + esc(p.offer) + '" placeholder="Ej: 2x1 hasta el domingo"></label>' +
+    '<div><p class="note" style="margin-bottom:6px">Fotos (hasta ' + cfg.maxImgs + ')</p><div class="thumbs">' + thumbs + "</div></div>" + add + del + "</article>";
+}
+function logoPrev() {
+  var l = cfg.logoData ? cfg.logoData : (cfg.removeLogo ? "" : cfg.logo);
+  return l ? '<img src="' + esc(l) + '" alt="Logo actual">' : '<span class="note">Sin logo</span>';
+}
+function fmtMoney(n) { return (cfg.currency || "Gs.") + " " + String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+function fmtDate(ts) { try { return new Date(ts).toLocaleString("es-PY", { dateStyle: "short", timeStyle: "short" }); } catch (e) { return ""; } }
+var STATUS = [["nuevo", "Nuevo"], ["preparando", "Preparando"], ["entregado", "Entregado"], ["cancelado", "Cancelado"]];
+function matches(o, text) { var s = text.toLowerCase().trim(); return !s || JSON.stringify(o).toLowerCase().indexOf(s) > -1; }
+function ordFiltered() {
+  return ord.orders.filter(function (o) {
+    if (ord.filter === "nuevo" && o.status !== "nuevo") return false;
+    if (ord.filter === "porfact" && (o.invoiced || o.status === "cancelado")) return false;
+    if (ord.filter === "porent" && (o.status === "entregado" || o.status === "cancelado")) return false;
+    return matches({ c: o.code, k: o.cust, b: o.billing }, q);
+  });
+}
+function ordReport() {
+  var list = ordFiltered(), tot = 0;
+  var lab = { nuevo: "Nuevo", preparando: "Preparando", entregado: "Entregado", cancelado: "Cancelado" };
+  var filt = { nuevo: "solo nuevos", porfact: "pendientes de facturar", porent: "pendientes de entregar" }[ord.filter || ""];
+  return {
+    shop: cfg.name, title: "Lista de pedidos", filename: "pedidos-" + slug + ".pdf",
+    subtitle: "Generado el " + fmtDate(Date.now()) + " · " + list.length + (list.length === 1 ? " pedido" : " pedidos") + (filt ? " (" + filt + ")" : "") + (q ? ' · búsqueda "' + q + '"' : ""),
+    orders: list.map(function (o) {
+      var b = o.billing || {}; if (o.status !== "cancelado") tot += o.total || 0;
+      return { head: o.code, date: fmtDate(o.created), status: (lab[o.status] || o.status) + " · " + (o.invoiced ? "Facturado" + (o.invoice ? " " + o.invoice.no : "") : "Sin facturar"),
+        who: o.cust + " · " + (b.name || "") + (b.ruc ? " · RUC " + b.ruc : "") + (b.tel ? " · Tel " + b.tel : ""),
+        lines: (o.items || []).map(function (i) { return i.qty + " x " + i.name + " — " + fmtMoney(i.price * i.qty); }), total: fmtMoney(o.total), note: o.notes ? "Nota: " + o.notes : "" };
+    }),
+    grand: list.length ? fmtMoney(tot) : "", grandLabel: "Total (sin pedidos cancelados)"
+  };
+}
+function ordList() {
+  var list = ordFiltered();
+  if (!list.length) return '<p class="note">' + (ord.orders.length ? "No hay pedidos con esa búsqueda." : "Todavía no hay pedidos. Cuando un cliente envíe uno, aparece acá con su código.") + "</p>";
+  return list.map(function (o) {
+    var n = (o.items || []).reduce(function (s, i) { return s + i.qty; }, 0), b = o.billing || {}, open = openOrder === o.code;
+    var detail = open ? '<ul class="lines">' + (o.items || []).map(function (i) { return "<li>" + i.qty + " x " + esc(i.name) + " — " + fmtMoney(i.price * i.qty) + "</li>"; }).join("") + "</ul>" +
+      '<div class="kv"><span>Cliente</span><span>' + esc(o.cust) + " · " + esc(b.name) + "</span><span>RUC / C.I.</span><span>" + esc(b.ruc || "—") + "</span><span>Teléfono</span><span>" + esc(b.tel || "—") + "</span><span>Dirección</span><span>" + esc(b.dir || "—") + "</span><span>Correo</span><span>" + esc(b.mail || "—") + "</span><span>Ubicación</span><span>" + mapLink(b.map) + "</span>" + (o.notes ? "<span>Notas</span><span>" + esc(o.notes) + "</span>" : "") + "</div>" +
+      (digits(b.tel) ? '<a class="btn ghost small" target="_blank" rel="noopener" href="https://wa.me/' + (digits(b.tel).charAt(0) === "0" ? "595" + digits(b.tel).slice(1) : digits(b.tel)) + "?text=" + encodeURIComponent("Hola " + (b.name || "") + ", te escribimos por tu pedido " + o.code + ".") + '">Escribir al cliente por WhatsApp</a>' : "") : "";
+    return '<article class="card"><div class="edhead"><h2>' + esc(o.code) + '</h2><span class="note">' + esc(fmtDate(o.created)) + "</span></div>" +
+      "<div><b>" + esc(o.cust) + "</b> · " + esc(b.name || "") + "</div>" + (o.sellerName ? '<div class="note">Vendedor: ' + esc(o.sellerName) + "</div>" : "") +
+      "<div><b>" + fmtMoney(o.total) + "</b> · " + n + (n === 1 ? " unidad" : " unidades") + "</div>" +
+      '<label class="f" for="st' + esc(o.code) + '">Estado<select id="st' + esc(o.code) + '" data-ostatus="' + esc(o.code) + '">' + STATUS.map(function (s) { return '<option value="' + s[0] + '"' + (o.status === s[0] ? " selected" : "") + ">" + s[1] + "</option>"; }).join("") + "</select></label>" +
+      '<div class="row">' + (o.invoiced ? '<span class="pill ok">Facturado' + (o.invoice ? " · " + esc(o.invoice.no) : "") + "</span>" : '<span class="pill">Sin facturar</span>') + (o.status === "entregado" ? '<span class="pill ok">Entregado</span>' : o.status === "cancelado" ? '<span class="pill">Cancelado</span>' : '<span class="pill">' + (o.status === "preparando" ? "Preparando" : "Nuevo") + "</span>") + "</div>" +
+      detail + '<div class="row"><button class="btn ghost small" type="button" data-act="mdeliv" data-code="' + esc(o.code) + '">' + (o.status === "entregado" ? "↩ Quitar entregado" : "✔ Marcar entregado") + '</button></div><div class="row"><button class="btn ghost small" type="button" data-act="toggle" data-code="' + esc(o.code) + '">' + (open ? "Ocultar detalle" : "Ver detalle") + '</button>' + (can("fac") ? '<button class="btn small" type="button" data-act="facturar" data-code="' + esc(o.code) + '" data-cust="' + esc(o.cust) + '">' + (o.invoiced ? "Ver ticket" : "Facturar") + "</button>" : "") + "</div>" + (isMgr() ? '<div class="row"><button class="btn ghost danger small" type="button" data-act="delord" data-code="' + esc(o.code) + '">' + (ord.delOrd === o.code ? "Sí, eliminar pedido" : "Eliminar pedido") + "</button>" + (ord.delOrd === o.code ? '<span class="note">Se borra para siempre. <button class="btn ghost small" type="button" data-act="delordno">Cancelar</button></span>' : "") + "</div>" : "") + "</article>";
+  }).join("");
+}
+var fac = { filterCust: "", cust: "", ord: "", data: null, err: "", busy: false, name: "", ruc: "", tel: "", pay: "Efectivo", note: "" };
+function facMoney(n) { return fmtMoney(n); }
+function ticketRows() {
+  var d = fac.data; return d ? (d.order.items || []) : [];
+}
+function ticketHtml() {
+  var d = fac.data; if (!d) return "";
+  var bz = d.biz, o = d.order;
+  var h = '<div class="tk"><div class="tkc"><b>' + esc(bz.name) + "</b>" + (bz.ruc ? "<br>RUC: " + esc(bz.ruc) : "") + (bz.dir ? "<br>" + esc(bz.dir) : "") + (bz.tel ? "<br>Tel: " + esc(bz.tel) : "") + "</div><hr>" +
+    '<div class="tkc"><b>TICKET ' + esc(d.invoice.no) + "</b><br>Pedido " + esc(o.code) + " · " + esc(fmtDate(d.invoice.at)) + "</div><hr>" +
+    "<div>Cliente: <b>" + esc(fac.name || "—") + "</b><br>RUC / C.I.: " + esc(fac.ruc || "—") + (fac.tel ? "<br>Tel: " + esc(fac.tel) : "") + "<br>Cód. cliente: " + esc(d.customer.code) + "</div><hr>" +
+    ticketRows().map(function (i) { return '<div class="tkr"><span>' + i.qty + " x " + esc(i.name) + "</span><span>" + facMoney(i.price * i.qty) + "</span></div>"; }).join("") +
+    '<hr><div class="tkr"><b>TOTAL</b><b>' + facMoney(o.total) + "</b></div>" +
+    (fac.pay ? "<div>Forma de pago: " + esc(fac.pay) + "</div>" : "") + (fac.note ? "<div>" + esc(fac.note) + "</div>" : "") +
+    '<hr><div class="tkc">¡Gracias por tu compra!</div></div>';
+  return h;
+}
+function ticketText() {
+  var d = fac.data, bz = d.biz, o = d.order, L = [];
+  L.push("*" + bz.name + "*"); if (bz.ruc) L.push("RUC: " + bz.ruc); if (bz.dir) L.push(bz.dir); if (bz.tel) L.push("Tel: " + bz.tel);
+  L.push("------------------------"); L.push("*TICKET " + d.invoice.no + "*"); L.push("Pedido " + o.code + " · " + fmtDate(d.invoice.at));
+  L.push("------------------------"); L.push("Cliente: " + (fac.name || "—")); L.push("RUC / C.I.: " + (fac.ruc || "—")); L.push("Cód. cliente: " + d.customer.code);
+  L.push("------------------------");
+  ticketRows().forEach(function (i) { L.push(i.qty + " x " + i.name + " — " + facMoney(i.price * i.qty)); });
+  L.push("------------------------"); L.push("*TOTAL: " + facMoney(o.total) + "*");
+  if (fac.pay) L.push("Forma de pago: " + fac.pay); if (fac.note) L.push(fac.note);
+  L.push(""); L.push("¡Gracias por tu compra!");
+  return L.join("\n");
+}
+function normCust(v) { var m = String(v || "").trim().match(/^(clx|c)-?(\d+)$/i); return m ? (m[1].toLowerCase() === "clx" ? "CLX-" + m[2] : "C-" + ("0000" + m[2]).slice(-4)) : String(v || "").trim().toUpperCase(); }
+function invoicedList() {
+  var all = ord.orders.filter(function (o) { return o.invoiced; });
+  var list = fac.filterCust ? all.filter(function (o) { return normCust(o.cust) === fac.filterCust; }) : all;
+  if (fac.filterCust) {
+    var head = '<section class="card"><h2>Facturados a ' + esc(fac.filterCust) + " (" + list.length + ')</h2>' + (list.length ? "" : '<p class="note">Ese cliente no tiene pedidos facturados.</p>') + '<button class="btn ghost small" type="button" data-act="fall">Ver todos los facturados</button></section>';
+    return head + list.map(invoicedCard).join("");
+  }
+  if (!list.length) return '<section class="card"><h2>Pedidos facturados</h2><p class="note">Todavía no hay pedidos facturados. En la pestaña <b>Pedidos</b> tocá <b>Facturar</b> en un pedido: queda facturado y aparece acá.</p></section>';
+  return '<section class="card"><h2>Pedidos facturados (' + list.length + ')</h2></section>' + list.map(invoicedCard).join("");
+}
+function invoicedCard(o) {
+    var b = o.billing || {}, iv = o.invoice || {};
+    return '<article class="card"><div class="edhead"><h2>' + esc(o.code) + '</h2><span class="note">' + esc(fmtDate(iv.at || o.created)) + "</span></div>" +
+      "<div><b>" + esc(o.cust) + "</b> · " + esc(iv.name || b.name || "") + "</div>" +
+      "<div><b>" + fmtMoney(o.total) + '</b> · <span class="pill ok">Facturado' + (iv.no ? " " + esc(iv.no) : "") + "</span></div>" +
+      '<div class="row"><button class="btn small" type="button" data-act="facturar" data-code="' + esc(o.code) + '" data-cust="' + esc(o.cust) + '">Ver ticket</button></div></article>';
+}
+function facHtml() {
+  var h = "";
+  if (fac.data) {
+    var cur = ord.orders.filter(function (x) { return x.code === fac.data.order.code; })[0], isInv = cur ? !!cur.invoiced : !!fac.data.order.invoiced;
+    var fld = function (id, label, key, type) { return '<label class="f" for="' + id + '">' + label + '<input type="' + (type || "text") + '" id="' + id + '" data-fac="' + key + '" autocomplete="off" value="' + esc(fac[key]) + '"></label>'; };
+    h += '<section class="card"><h2>Facturar pedido ' + esc(fac.data.order.code) + '</h2>' + (!cfg.ruc && !cfg.dir && !cfg.tel ? '<p class="status warn" role="status">Cargá el RUC, dirección y teléfono de tu empresa en la pestaña Catálogo (Datos de la empresa para el ticket) para que salgan en el ticket.</p>' : "") +
+      fld("facName", "Facturar a (nombre o razón social)", "name") + fld("facRuc", "RUC o C.I.", "ruc") + fld("facTel", "Teléfono / WhatsApp del cliente", "tel", "tel") + fld("facPay", "Forma de pago", "pay") + fld("facNote", "Nota (opcional)", "note") + "</section>" +
+      '<section class="card"><h2>Ticket ' + esc(fac.data.invoice.no) + '</h2><div id="tkt">' + ticketHtml() + "</div>" +
+      '<p class="status ok" role="status">✔ Pedido facturado. Queda en la pestaña Facturado.</p>' +
+      '<div class="row"><button class="btn small" type="button" data-act="fwa">Enviar por WhatsApp</button><button class="btn ghost small" type="button" data-act="fcopy">Copiar</button><button class="btn ghost small" type="button" data-act="fprint">Imprimir</button></div>' +
+      '<button class="btn ghost small" type="button" data-act="fclose">← Volver a pedidos</button>' +
+      '<p class="status" id="fstatus" role="status"></p></section>';
+  }
+  h += '<section class="card"><h2>Buscar ticket por código</h2><p class="note">Buscá por <b>código de pedido</b> (abre su ticket) o por <b>código de cliente</b> (muestra los tickets facturados a ese cliente). Con uno solo alcanza.</p>' +
+    '<label class="f" for="fcust">Código de cliente<input type="text" id="fcust" autocomplete="off" autocapitalize="characters" value="' + esc(fac.cust) + '" placeholder="Ej: CLX-24523"></label>' +
+    '<label class="f" for="ford">Código de pedido<input type="text" id="ford" autocomplete="off" autocapitalize="characters" value="' + esc(fac.ord) + '" placeholder="Ej: P-0001"></label>' +
+    '<button class="btn small" type="button" data-act="fload">' + (fac.busy ? "Buscando…" : "Buscar") + "</button>" +
+    (fac.err ? '<p class="status bad" role="status">' + esc(fac.err) + "</p>" : "") + "</section>";
+  return h + invoicedList();
+}
+async function loadTicket(lookup) {
+  fac.busy = true; fac.err = ""; fac.data = null; render();
+  try {
+    var d = await oapi({ action: "ticket", cust: fac.cust, order: fac.ord, lookup: !!lookup });
+    if (!d || !d.order || !d.invoice || !d.customer || !d.biz) throw new Error("El servidor todavía no tiene la versión nueva. Subí también api/orders.js, api/save.js y api/_lib.js a GitHub y esperá que Vercel termine de publicar.");
+    fac.data = d; fac.cust = d.customer.code; fac.ord = d.order.code;
+    var bl = d.order.billing || {}, iv = d.invoice;
+    fac.name = iv.name != null ? iv.name : (bl.name || d.customer.name); fac.ruc = iv.ruc != null ? iv.ruc : (bl.ruc || d.customer.ruc);
+    fac.tel = iv.tel != null ? iv.tel : (bl.tel || d.customer.tel); fac.pay = iv.pay != null ? iv.pay : "Efectivo"; fac.note = iv.note || "";
+    ord.orders.forEach(function (x) { if (x.code === d.order.code) { x.invoice = d.invoice; x.invoiced = true; } });
+  } catch (e) { fac.err = e.message; }
+  fac.busy = false; render();
+}
+async function facMark() {
+  try { await facSave(); render(); } catch (e) { facStatus(e.message, "bad"); }
+}
+async function facSave() {
+  var d = await oapi({ action: "ticket", cust: fac.cust, order: fac.ord, save: true, fix: { name: fac.name, ruc: fac.ruc, tel: fac.tel, pay: fac.pay, note: fac.note } });
+  fac.data.invoice = d.invoice; ord.orders.forEach(function (x) { if (x.code === d.order.code) { x.invoice = d.invoice; x.invoiced = true; } });
+}
+function facStatus(t, k) { var s = document.getElementById("fstatus"); if (s) { s.textContent = t; s.className = "status " + (k || ""); } }
+async function facSend() {
+  var n = digits(fac.tel); if (n.charAt(0) === "0") n = "595" + n.slice(1);
+  if (n.length < 9 || n.length > 15) { facStatus("Cargá el teléfono del cliente con código de país (ej. 595981123456) para enviarle el ticket.", "bad"); return; }
+  var w = window.open("", "_blank");
+  try { await facSave(); } catch (e) { if (w) w.close(); facStatus(e.message, "bad"); return; }
+  var url = "https://wa.me/" + n + "?text=" + encodeURIComponent(ticketText());
+  if (w) w.location.href = url; else facStatus("El navegador bloqueó la ventana. Permití ventanas emergentes e intentá de nuevo.", "bad");
+}
+async function facCopy() {
+  try { await facSave(); } catch (e) {}
+  try { await navigator.clipboard.writeText(ticketText().replace(/\*/g, "")); facStatus("Ticket copiado.", "ok"); }
+  catch (e) { facStatus("No se pudo copiar. Usá Enviar por WhatsApp o Imprimir.", "bad"); }
+}
+async function facPrint() {
+  try { await facSave(); } catch (e) {}
+  var w = window.open("", "_blank"); if (!w) { facStatus("El navegador bloqueó la ventana. Permití ventanas emergentes.", "bad"); return; }
+  w.document.write('<!doctype html><meta charset="utf-8"><title>Ticket ' + esc(fac.data.invoice.no) + '</title><style>body{font:14px/1.45 monospace;max-width:320px;margin:16px auto;color:#000}.tkc{text-align:center}.tkr{display:flex;justify-content:space-between;gap:8px}hr{border:0;border-top:1px dashed #000;margin:8px 0}</style>' + ticketHtml());
+  w.document.close(); w.focus(); setTimeout(function () { w.print(); }, 300);
+}
+function mapLink(u) { return /^https?:\/\//i.test(u || "") ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">Abrir en Google Maps</a>' : "—"; }
+function custList() {
+  var list = ord.customers.filter(function (c) { return matches(c, q); });
+  if (!list.length) return '<p class="note">' + (ord.customers.length ? "No hay clientes con esa búsqueda." : "Todavía no hay clientes. Se crean solos cuando alguien envía su primer pedido, o los creás vos arriba.") + "</p>";
+  return list.map(function (c) {
+    var head = '<article class="card"><div class="edhead"><h2>' + esc(c.code) + '</h2><span class="pill">' + c.orders + (c.orders === 1 ? " pedido" : " pedidos") + "</span></div>";
+    if (ord.editing === c.code) {
+      var fld = function (id, label, val, type) { return '<label class="f" for="' + id + '">' + label + '<input type="' + (type || "text") + '" id="' + id + '" autocomplete="off" value="' + esc(val || "") + '"></label>'; };
+      return head + fld("ecName", "Nombre o razón social *", c.name) + fld("ecRuc", "RUC o C.I.", c.ruc) + fld("ecTel", "Teléfono", c.tel, "tel") + fld("ecDir", "Dirección", c.dir) + fld("ecMail", "Correo", c.mail, "email") + fld("ecMap", "Ubicación (enlace de Google Maps)", c.map) +
+        '<div class="row"><button class="btn small" type="button" data-act="savecust" data-code="' + esc(c.code) + '">Guardar cambios</button><button class="btn ghost small" type="button" data-act="canceleditcust">Cancelar</button></div></article>';
+    }
+    var wl = (ord.links || {})[c.code];
+    return head +
+      '<div class="kv"><span>Nombre</span><span>' + esc(c.name || "—") + "</span><span>RUC / C.I.</span><span>" + esc(c.ruc || "—") + "</span><span>Teléfono</span><span>" + esc(c.tel || "—") + "</span><span>Dirección</span><span>" + esc(c.dir || "—") + "</span><span>Correo</span><span>" + esc(c.mail || "—") + "</span><span>Ubicación</span><span>" + mapLink(c.map) + "</span><span>Último pedido</span><span>" + (c.last ? esc(fmtDate(c.last)) : "—") + "</span></div>" +
+      (ord.pins[c.code] ? '<p class="status ok" role="status">Usuario: <b>' + esc(c.code) + '</b> · Clave de acceso: <b>' + esc(ord.pins[c.code]) + "</b>.</p>" : "") +
+      (wl ? '<p class="status ok" role="status">Si no se abrió WhatsApp: <a href="' + esc(wl) + '" target="_blank" rel="noopener">abrir WhatsApp con los datos</a></p>' : "") +
+      (cfg.portal && !c.hasPin ? '<p class="note">Todavía no tiene acceso a "Mis pedidos". Tocá Enviar datos (le crea la clave y se la manda).</p>' : "") +
+      (cfg.portal && c.hasPin && !c.canView ? '<p class="note">La clave no se puede ver. Si la olvidó, generá una nueva.</p>' : "") +
+      '<div class="row"><button class="btn small" type="button" data-act="sendcust" data-code="' + esc(c.code) + '">Enviar datos</button>' +
+      '<button class="btn ghost small" type="button" data-act="editcust" data-code="' + esc(c.code) + '">Editar</button>' +
+      '<button class="btn ghost danger small" type="button" data-act="delcust" data-code="' + esc(c.code) + '">' + (ord.delFor === c.code ? "Sí, eliminar" : "Eliminar") + "</button></div>" +
+      (ord.delFor === c.code ? '<p class="note">Se borra el cliente y su clave. Sus pedidos anteriores se conservan en la pestaña Pedidos. <button class="btn ghost small" type="button" data-act="canceldel">Cancelar</button></p>' : "") +
+      (cfg.portal ? '<div class="row">' + (c.canView && !ord.pins[c.code] ? '<button class="btn ghost small" type="button" data-act="showpin" data-code="' + esc(c.code) + '">Ver clave</button>' : "") +
+        '<button class="btn ghost small" type="button" data-act="resetpin" data-code="' + esc(c.code) + '">' + (c.hasPin ? "Generar clave nueva" : "Generar clave de acceso") + "</button></div>" : "") + "</article>";
+  }).join("");
+}
+function ordersHtml(which) {
+  var h = '<section class="card"><h2>' + (which === "ord" ? "Pedidos" : "Clientes") + "</h2>";
+  if (ord.err) h += '<p class="status bad" role="status">' + esc(ord.err) + "</p>";
+  if (ord.loading) h += '<p class="note">Cargando…</p>';
+  else h += '<p class="note">' + (which === "ord" ? ord.totals.orders || 0 : ord.totals.customers || 0) + " en total. Se muestran los más recientes.</p>" +
+    '<label class="f" for="q">Buscar<input type="search" id="q" value="' + esc(q) + '" placeholder="Código, nombre o RUC"></label>' +
+    (which === "ord" ? '<label class="f" for="ofilter">Mostrar<select id="ofilter" data-ofilter="1">' + [["", "Todos los pedidos"], ["nuevo", "Solo nuevos"], ["porfact", "Pendientes de facturar"], ["porent", "Pendientes de entregar"]].map(function (f) { return '<option value="' + f[0] + '"' + ((ord.filter || "") === f[0] ? " selected" : "") + ">" + f[1] + "</option>"; }).join("") + "</select></label>" : "") +
+    '<div class="row"><button class="btn ghost small" type="button" data-act="reload">Actualizar</button><button class="btn ghost small" type="button" data-act="' + (which === "ord" ? "csvo" : "csvc") + '">Descargar para Excel (CSV)</button></div>' +
+    (which === "ord" ? '<div class="row"><button class="btn ghost small" type="button" data-act="oprint">🖨 Imprimir lista</button><button class="btn ghost small" type="button" data-act="opdf">⬇ Descargar PDF</button></div><p class="status" id="rstatus" role="status"></p>' : "");
+  if (which === "cust" && !ord.loading) {
+    h += '<h2 style="margin-top:6px">Nuevo cliente</h2><p class="note">Creá un cliente' + (cfg.portal ? ' y su clave para que entre a "Soy cliente: ver mis pedidos"' : "") + '.</p>' +
+      '<label class="f" for="ncName">Nombre o razón social *<input type="text" id="ncName" autocomplete="off"></label>' +
+      '<label class="f" for="ncRuc">RUC o C.I.<input type="text" id="ncRuc" autocomplete="off"></label>' +
+      '<label class="f" for="ncTel">Teléfono<input type="tel" id="ncTel" autocomplete="off"></label>' +
+      '<label class="f" for="ncDir">Dirección<input type="text" id="ncDir" autocomplete="off"></label>' +
+      '<label class="f" for="ncMail">Correo<input type="email" id="ncMail" autocomplete="off"></label>' +
+      (cfg.portal ? '<label class="f" for="ncPin">Clave de acceso (4 a 20 caracteres; vacía = se genera sola)<input type="text" id="ncPin" autocomplete="off" maxlength="20"></label>' : '<p class="note">Tu plan no incluye el portal "Mis pedidos" para clientes, por eso no se crean claves.</p>') +
+      '<button class="btn small" type="button" data-act="newcust">Crear cliente</button>' +
+      (ord.created ? '<p class="status ok" role="status">Cliente creado: <b>' + esc(ord.created.code) + "</b>" + (ord.created.pin ? " (usuario) · Clave de acceso: <b>" + esc(ord.created.pin) + "</b>. Tocá Enviar datos en su ficha para mandárselos por WhatsApp." : ".") + "</p>" : "");
+  }
+  return h + "</section>" + (ord.loading ? "" : '<div id="res" style="display:flex;flex-direction:column;gap:14px">' + (which === "ord" ? ordList() : custList()) + "</div>");
+}
+function tabsHtml() {
+  var t = [];
+  if (can("cat")) t.push(["cat", "Catálogo"]);
+  if (can("ped")) t.push(["ord", "Pedidos" + (ord.nuevos ? ' <span class="nb">' + ord.nuevos + "</span>" : "")]);
+  if (isMgr()) t.push(["cust", "Clientes"]);
+  if (can("fac")) t.push(["fac", "Facturado"]);
+  if (me) { t.push(["send", "Enviar catálogo"]); t.push(["mis", "Mis ventas"]); }
+  if (isMgr()) t.push(["staff", "Personal"]);
+  return '<div class="tabs">' + t.map(function (x) { return '<button type="button" data-act="tab-' + x[0] + '" class="' + (tab === x[0] ? "cur" : "") + '">' + x[1] + "</button>"; }).join("") + "</div>";
+}
+function appHtml() {
+  return '<div class="top">' + brandHtml(me ? "Personal: " + esc(me.name) : cfg && cfg.num ? "Código Empresa: " + esc(cfg.num) : "Administrador") + '<div class="row">' + (alertsAvailable() && Notification.permission === "default" && can("ped") ? '<button class="btn ghost small" type="button" data-act="avisos">🔔 Activar avisos</button>' : "") + '<button class="btn ghost small" type="button" data-act="logout">Salir</button></div></div>' +
+    tabsHtml() +
+    (tab === "cat" ? catHtml() : tab === "fac" ? facHtml() : tab === "send" ? sendTab() : tab === "mis" ? salesHtml() : tab === "staff" ? staffHtml() : ordersHtml(tab));
+}
+function catHtml() {
+  var h = '<div class="savebar"><div class="row1"><strong>Mi catálogo</strong><button class="btn small" type="button" id="saveBtn" data-act="save">Guardar y publicar</button></div><p class="status" id="status" role="status"></p></div>';
+  if (isMgr()) h +=
+    '<section class="card"><h2>Mi negocio</h2>' +
+    '<label class="f" for="bname">Nombre del negocio<input type="text" id="bname" data-cfg="name" maxlength="60" value="' + esc(cfg.name) + '"></label>' +
+    '<div class="f">Logo<div class="logoRow"><div class="logoPrev">' + logoPrev() + '</div><label class="btn ghost small addfile" for="logoFile">Cambiar logo<input type="file" accept="image/*" id="logoFile"></label>' + ((cfg.logo && !cfg.removeLogo) || cfg.logoData ? '<button class="btn ghost small" type="button" data-act="rmlogo">Quitar logo</button>' : "") + '</div></div>' +
+    '<div class="f">Color principal<div class="colorRow"><input type="color" id="color" data-cfg="color" value="' + esc(cfg.color) + '" aria-label="Color principal"><span class="note">Se usa en botones y detalles del catálogo.</span></div></div>' +
+    '<label class="f" for="admin">WhatsApp que recibe los pedidos<input type="tel" id="admin" data-cfg="admin" value="' + esc(cfg.admin) + '"></label>' +
+    '<p class="note" id="adminHint">Los pedidos llegan a +' + esc(digits(cfg.admin)) + ". Usá el código de país, por ejemplo 595.</p>" +
+    '<label class="f" for="npw">Cambiar mi clave (opcional)<input type="password" id="npw" data-cfg="newPassword" autocomplete="new-password" placeholder="Mínimo 6 caracteres" value="' + esc(cfg.newPassword) + '"></label></section>' +
+    '<section class="card"><h2>Datos de la empresa para el ticket</h2><p class="note">Aparecen arriba del ticket que le mandás al cliente al facturar.</p>' +
+    '<label class="f" for="bruc">RUC de la empresa<input type="text" id="bruc" data-cfg="ruc" maxlength="30" value="' + esc(cfg.ruc) + '" placeholder="Ej: 80012345-6"></label>' +
+    '<label class="f" for="bdir">Dirección<input type="text" id="bdir" data-cfg="dir" maxlength="120" value="' + esc(cfg.dir) + '" placeholder="Ej: Av. Mcal. López 123, Encarnación"></label>' +
+    '<label class="f" for="btel">Teléfono<input type="tel" id="btel" data-cfg="tel" maxlength="30" value="' + esc(cfg.tel) + '" placeholder="Ej: 0981 123 456"></label></section>' +
+    '<section class="card"><h2>Textos del catálogo</h2>' +
+    '<label class="f" for="sub">Texto debajo del nombre<input type="text" id="sub" data-cfg="subtitle" maxlength="30" value="' + esc(cfg.subtitle) + '" placeholder="Catálogo"></label>' +
+    '<label class="f" for="wel">Mensaje de bienvenida<textarea id="wel" rows="2" data-cfg="welcome" maxlength="220" placeholder="Marcá lo que querés y enviá tu pedido por WhatsApp.">' + esc(cfg.welcome) + '</textarea></label>' +
+    '<div class="two"><label class="f" for="cur">Moneda<input type="text" id="cur" data-cfg="currency" maxlength="8" value="' + esc(cfg.currency) + '" placeholder="Gs."></label>' +
+    '<label class="f" for="ot">Título del pedido<input type="text" id="ot" data-cfg="orderTitle" maxlength="40" value="' + esc(cfg.orderTitle) + '" placeholder="Nuevo pedido"></label></div>' +
+    '<label class="check" for="bill"><input type="checkbox" id="bill" data-cfg="billing"' + (cfg.billing ? " checked" : "") + '> Pedir datos para la factura (nombre y RUC o C.I.)</label></section>';
+  h +=
+
+    cfg.products.map(function (p, i) { return editorCard(p, i, cfg.products.length); }).join("") +
+    (cfg.products.length >= cfg.max ? '<p class="status warn" role="status">' + esc(cfg.planName) + ": llegaste al límite de " + cfg.max + ' artículos. Para cargar más, pedí un plan mayor.</p>' : '<p class="note">' + esc(cfg.planName) + ": " + cfg.products.length + " de " + (cfg.max >= 1000 ? "ilimitados" : cfg.max) + " artículos.</p>") +
+    (me ? '<p class="note">Podés editar los datos y las fotos de los productos. Agregar o eliminar productos lo hace el gerente.</p>' : '<button class="btn" type="button" data-act="add"' + (cfg.products.length >= cfg.max ? " disabled" : "") + ">+ Agregar producto</button>");
+  if (isMgr()) h += sendSection();
+  return h;
+}
+function sendSection() {
+  return '<section class="card"><h2>Enviar catálogo por WhatsApp</h2><p class="note">Enlace de tu catálogo: <b>' + esc(catalogUrl()) + '</b></p>' +
+    pickerHtml() +
+    '<label class="f" for="rcpt">WhatsApp del destinatario<input type="tel" id="rcpt" data-cfg="rcpt" value="' + esc(rcpt) + '" placeholder="595981123456"></label>' +
+    '<label class="f" for="smsg">Mensaje<textarea id="smsg" rows="3" data-cfg="sendMsg">' + esc(sendMsg) + "</textarea></label>" +
+    '<a class="btn" id="sendcat" data-act="sendcat" href="#" target="_blank" rel="noopener">Enviar catálogo</a>' +
+    '<p class="status" id="sstatus" role="status"></p>' +
+    '<a class="btn ghost" href="' + esc(catalogUrl().split("?")[0]) + '" target="_blank" rel="noopener">Ver el catálogo como cliente</a></section>';
+}
+function render() {
+  if (loading) { app.innerHTML = '<section class="card login">' + brandHtml("Administrador") + '<p class="note">Cargando…</p></section>'; return; }
+  if (!cfg) { app.innerHTML = loginHtml(); var el = document.getElementById("pw"); if (el) el.focus(); return; }
+  app.innerHTML = appHtml();
+  if (tab === "cat") { updateBar(); updateSend(); } else if (tab === "send") updateSend();
+}
+async function loadOrders() {
+  ord.loading = true; ord.err = ""; render();
+  try {
+    var d = await api("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, action: "list" }) });
+    ord.orders = (d.orders || []).map(function (o) { if (o.invoice) o.invoiced = true; return o; }); ord.customers = d.customers || []; ord.totals = d.totals || {}; ord.loaded = true;
+  } catch (e) {
+    if (e.status === 401) { cfg = null; pw = ""; loginErr = "La clave cambió o la sesión venció. Ingresá de nuevo."; ord.loading = false; render(); return; }
+    ord.err = e.message;
+  }
+  ord.loading = false; render();
+}
+async function newCust() {
+  var v = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ""; };
+  try {
+    var d = await api("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, action: "newcust", name: v("ncName"), ruc: v("ncRuc"), tel: v("ncTel"), dir: v("ncDir"), mail: v("ncMail"), pin: v("ncPin") }) });
+    ord.created = d; ord.err = "";
+    await loadOrders(); ord.created = d; render(); return;
+  } catch (e) { ord.err = e.message; }
+  render();
+}
+function oapi(body) { body.slug = slug; body.password = pw; return api("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+async function sendData(code) {
+  var c = ord.customers.filter(function (x) { return x.code === code; })[0]; if (!c) return;
+  var n = digits(c.tel); if (n.charAt(0) === "0") n = "595" + n.slice(1);
+  if (n.length < 9 || n.length > 15) { ord.err = "Este cliente no tiene un teléfono válido. Tocá Editar y cargalo."; render(); return; }
+  var pin = "";
+  try {
+    if (cfg.portal) {
+      if (c.canView) pin = (await oapi({ action: "showpin", code: code })).pin;
+      else if (!c.hasPin) { pin = (await oapi({ action: "resetpin", code: code })).pin; c.hasPin = true; c.canView = true; }
+    }
+  } catch (e) { ord.err = e.message; render(); return; }
+  var t = "¡Hola" + (c.name ? " " + c.name : "") + "! Estos son tus datos en " + cfg.name + ":\n\nCatálogo: " + catalogUrl() + "\nCódigo de cliente: " + c.code;
+  if (cfg.portal) {
+    t += "\n\nPara ver tus pedidos entrá a: " + location.origin + "/cliente?c=" + slug + "\nUsuario: " + c.code + (pin ? "\nClave de acceso: " + pin : "\nClave de acceso: la que te entregamos antes");
+  }
+  t += "\n\nCualquier consulta, escribinos.";
+  var url = "https://wa.me/" + n + "?text=" + encodeURIComponent(t);
+  ord.err = ""; ord.links = ord.links || {}; delete ord.links[code];
+  var w = null; try { w = window.open(url, "_blank", "noopener"); } catch (e2) {}
+  if (!w) ord.links[code] = url;
+  if (pin) ord.pins[code] = pin;
+  render();
+}
+async function saveCust(code) {
+  var v = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ""; };
+  try {
+    await oapi({ action: "editcust", code: code, name: v("ecName"), ruc: v("ecRuc"), tel: v("ecTel"), dir: v("ecDir"), mail: v("ecMail"), map: v("ecMap") });
+    ord.editing = ""; ord.err = ""; await loadOrders(); return;
+  } catch (e) { ord.err = e.message; }
+  render();
+}
+async function delCust(code) {
+  if (ord.delFor !== code) { ord.delFor = code; render(); return; }
+  try { await oapi({ action: "delcust", code: code }); ord.delFor = ""; ord.err = ""; await loadOrders(); return; } catch (e) { ord.err = e.message; }
+  render();
+}
+async function showPin(code) {
+  try {
+    var d = await api("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, action: "showpin", code: code }) });
+    ord.pins[code] = d.pin; ord.err = "";
+  } catch (e) { ord.err = e.message; }
+  render();
+}
+async function resetPin(code) {
+  try {
+    var d = await api("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, action: "resetpin", code: code }) });
+    ord.pins[code] = d.pin; ord.customers.forEach(function (c) { if (c.code === code) { c.hasPin = true; c.canView = true; } }); ord.err = "";
+  } catch (e) { ord.err = e.message; }
+  render();
+}
+async function setStatus(code, status) {
+  try {
+    await api("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, action: "status", code: code, status: status }) });
+    ord.orders.forEach(function (o) { if (o.code === code) o.status = status; }); ord.err = "";
+    pollOrders();
+  } catch (e) { ord.err = e.message; render(); }
+}
+async function deleteOrder(code) {
+  if (ord.delOrd !== code) { ord.delOrd = code; var r = document.getElementById("res"); if (r) r.innerHTML = ordList(); return; }
+  try {
+    await oapi({ action: "delorder", code: code });
+    ord.orders = ord.orders.filter(function (o) { return o.code !== code; }); ord.delOrd = ""; ord.err = "";
+    if (openOrder === code) openOrder = "";
+    pollOrders();
+  } catch (e) { ord.err = e.message; }
+  render();
+}
+async function toggleDelivered(code) {
+  var o = ord.orders.filter(function (x) { return x.code === code; })[0]; if (!o) return;
+  await setStatus(code, o.status === "entregado" ? "preparando" : "entregado"); render();
+}
+async function toggleInvoiced(code) {
+  var o = ord.orders.filter(function (x) { return x.code === code; })[0]; if (!o) return;
+  try { await oapi({ action: "invoiced", code: code, done: !o.invoiced }); o.invoiced = !o.invoiced; ord.err = ""; } catch (e) { ord.err = e.message; }
+  render();
+}
+
+/* ===== Avisos de pedidos nuevos ===== */
+var pollTimer = null, audioCtx = null, titleBase = document.title, flashTimer = null;
+function alertsAvailable() { return typeof Notification !== "undefined"; }
+function numOf(c) { return parseInt(String(c).split("-")[1], 10) || 0; }
+function beep() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.22].forEach(function (d, i) {
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = "sine"; o.frequency.value = i ? 1175 : 880;
+      g.gain.setValueAtTime(0.0001, audioCtx.currentTime + d); g.gain.exponentialRampToValueAtTime(0.35, audioCtx.currentTime + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + d + 0.35);
+      o.connect(g); g.connect(audioCtx.destination); o.start(audioCtx.currentTime + d); o.stop(audioCtx.currentTime + d + 0.4);
+    });
+  } catch (e) {}
+}
+function setTitleCount() {
+  clearInterval(flashTimer); flashTimer = null;
+  document.title = (ord.nuevos ? "(" + ord.nuevos + ") " : "") + titleBase;
+}
+function showAlert(fresh) {
+  var f = fresh[0]; if (!f) return;
+  var text = fresh.length > 1 ? fresh.length + " pedidos nuevos (último " + f.code + ")" : "Nuevo pedido " + f.code + " · " + fmtMoney(f.total) + (f.name ? " · " + f.name : "");
+  var box = document.getElementById("alerts");
+  if (!box) { box = document.createElement("div"); box.id = "alerts"; document.body.appendChild(box); }
+  var bell = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2a1.5 1.5 0 0 0-1.5 1.5v.6A6.5 6.5 0 0 0 5.5 10.5v3.2L4 16.5v1h16v-1l-1.5-2.8v-3.2a6.5 6.5 0 0 0-5-6.4v-.6A1.5 1.5 0 0 0 12 2Z" fill="#ffd54f"/><path d="M9.5 19a2.5 2.5 0 0 0 5 0Z" fill="#ffd54f"/></svg>';
+  box.innerHTML = '<div class="avisoPedido" role="alert" data-act="seeord">' + bell + '<div><b>Nuevo Pedido</b><small>' + esc(text) + "</small></div></div>";
+  clearTimeout(box._t); box._t = setTimeout(function () { box.innerHTML = ""; }, 5000);
+  beep();
+  var on = false; clearInterval(flashTimer);
+  flashTimer = setInterval(function () { on = !on; document.title = on ? "🔔 " + text : titleBase; }, 1200);
+  try { if (alertsAvailable() && Notification.permission === "granted" && document.hidden) new Notification("Nuevo pedido " + f.code, { body: text, icon: "/img/icon-192.png" }); } catch (e) {}
+}
+function updateBadge() {
+  var b = document.querySelector('[data-act="tab-ord"]');
+  if (b) b.innerHTML = "Pedidos" + (ord.nuevos ? ' <span class="nb">' + ord.nuevos + "</span>" : "");
+  if (!flashTimer) setTitleCount();
+}
+async function refreshOrdersQuiet() {
+  try {
+    var d = await oapi({ action: "list" });
+    ord.orders = (d.orders || []).map(function (o) { if (o.invoice) o.invoiced = true; return o; }); ord.customers = d.customers || []; ord.totals = d.totals || {}; ord.loaded = true;
+    var r = document.getElementById("res"); if (r && tab === "ord") r.innerHTML = ordList();
+  } catch (e) {}
+}
+async function pollOrders() {
+  if (!cfg || !pw) return;
+  try {
+    var d = await oapi({ action: "pending" });
+    ord.nuevos = d.nuevos || 0;
+    if (ord.seen == null) ord.seen = d.latest || 0;
+    else if ((d.latest || 0) > ord.seen) {
+      var fresh = (d.recent || []).filter(function (r) { return numOf(r.code) > ord.seen; });
+      ord.seen = d.latest; showAlert(fresh); refreshOrdersQuiet();
+    }
+    updateBadge();
+  } catch (e) {}
+}
+function startPolling() { stopPolling(); pollOrders(); pollTimer = setInterval(pollOrders, 30000); }
+function stopPolling() { clearInterval(pollTimer); pollTimer = null; var bx = document.getElementById("alerts"); if (bx) bx.innerHTML = ""; clearInterval(flashTimer); flashTimer = null; document.title = titleBase; }
+async function enableAlerts() {
+  beep();
+  try { if (alertsAvailable()) await Notification.requestPermission(); } catch (e) {}
+  render();
+}
+function csvCell(v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }
+function downloadCsv(name, rows) {
+  var text = "\uFEFF" + rows.map(function (r) { return r.map(csvCell).join(";"); }).join("\r\n");
+  var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+}
+function updateBar() {
+  var b = document.getElementById("saveBtn"), s = document.getElementById("status");
+  if (!b || !s) return;
+  b.disabled = busy || !dirty;
+  s.textContent = msg || (dirty ? "Hay cambios sin publicar. Los clientes no los ven hasta que toques Guardar y publicar." : "Todo publicado. Los clientes ven este catálogo.");
+  s.className = "status " + (msgKind || (dirty ? "warn" : ""));
+}
+function markDirty() { dirty = true; msg = ""; msgKind = ""; updateBar(); }
+
+function validate() {
+  var a = digits(cfg.admin);
+  if (a.charAt(0) === "0") a = "595" + a.slice(1);
+  cfg.admin = a;
+  var el = document.getElementById("admin"); if (el) el.value = a;
+  if (a.length < 9 || a.length > 15) return "Revisá el número de WhatsApp: usá el código de país, por ejemplo 595981123456.";
+  if (cfg.name.trim().length < 2) return "Escribí el nombre del negocio.";
+  if (cfg.newPassword && cfg.newPassword.length < 6) return "La clave nueva debe tener al menos 6 caracteres.";
+  for (var i = 0; i < cfg.products.length; i++) {
+    if (!cfg.products[i].name.trim()) return "El producto " + (i + 1) + " no tiene título.";
+    if (!(cfg.products[i].price > 0)) return "El producto " + (i + 1) + " no tiene precio.";
+  }
+  return "";
+}
+async function save() {
+  if (busy) return;
+  var err = validate();
+  if (err) { msg = err; msgKind = "bad"; updateBar(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+  busy = true; msg = "Publicando…"; msgKind = ""; updateBar();
+  try {
+    var d = await api("/api/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, settings: { name: cfg.name, color: cfg.color, admin: cfg.admin, subtitle: cfg.subtitle, welcome: cfg.welcome, currency: cfg.currency, orderTitle: cfg.orderTitle, billing: cfg.billing, ruc: cfg.ruc, dir: cfg.dir, tel: cfg.tel, newPassword: cfg.newPassword, logo: cfg.logoData || undefined, removeLogo: cfg.removeLogo && !cfg.logoData }, products: cfg.products }) });
+    if (cfg.newPassword) { pw = cfg.newPassword; try { sessionStorage.setItem(PW_KEY, pw); } catch (e3) {} }
+    takeCatalog(d); dirty = false; busy = false; msg = "Publicado. Los clientes ya ven los cambios."; msgKind = "ok"; render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } catch (e) {
+    busy = false;
+    if (e.status === 401) { cfg = null; pw = ""; loginErr = "La clave cambió o la sesión venció. Ingresá de nuevo (tus cambios sin publicar se perdieron)."; render(); return; }
+    msg = e.message + (e.status === 413 ? " Las fotos pesan demasiado: publicá de a pocos productos." : ""); msgKind = "bad"; updateBar();
+  }
+}
+
+function shrink(file) {
+  return new Promise(function (res, rej) {
+    var url = URL.createObjectURL(file), im = new Image();
+    im.onload = function () {
+      var s = Math.min(1, 640 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.7));
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); rej(new Error("img")); };
+    im.src = url;
+  });
+}
+async function shrinkLogo(file) {
+  return new Promise(function (res, rej) {
+    var url = URL.createObjectURL(file), im = new Image();
+    im.onload = function () {
+      function enc(max) {
+        var s = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        return c.toDataURL("image/png");
+      }
+      var out = enc(256); if (out.length > 300000) out = enc(160);
+      URL.revokeObjectURL(url); out.length > 340000 ? rej(new Error("big")) : res(out);
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); rej(new Error("img")); };
+    im.src = url;
+  });
+}
+async function setLogo(file) {
+  try { cfg.logoData = await shrinkLogo(file); cfg.removeLogo = false; dirty = true; msg = ""; msgKind = ""; }
+  catch (e) { msg = "No se pudo usar ese logo. Probá con otra imagen."; msgKind = "bad"; }
+  render();
+}
+async function addPhotos(p, files) {
+  var list = Array.prototype.slice.call(files, 0, Math.max(0, cfg.maxImgs - p.imgs.length)), bad = false;
+  msg = "Preparando fotos…"; msgKind = ""; updateBar();
+  for (var i = 0; i < list.length; i++) { try { p.imgs.push(await shrink(list[i])); } catch (e) { bad = true; } }
+  dirty = true; msg = bad ? "No se pudo leer una de las fotos." : ""; msgKind = bad ? "bad" : "";
+  render();
+}
+function sendTab() {
+  return sendSection() +
+    '<section class="card"><h2>Mi usuario</h2><p class="note">Usuario: <b>' + esc(staffUser) + "</b>. Los pedidos que lleguen por tu enlace quedan a tu nombre y se envían al WhatsApp del comercio.</p>" +
+    '<label class="f" for="mynp">Cambiar mi clave (mínimo 6 caracteres)<input type="password" id="mynp" autocomplete="new-password"></label>' +
+    '<button class="btn ghost small" type="button" data-act="mypw">Guardar mi clave nueva</button><p class="status" id="mystatus" role="status"></p></section>';
+}
+async function myPw() {
+  var el = document.getElementById("mynp"), ms = document.getElementById("mystatus"), np = el ? el.value : "";
+  if (np.length < 6) { if (ms) { ms.textContent = "La clave debe tener al menos 6 caracteres."; ms.className = "status bad"; } return; }
+  try {
+    await oapi({ action: "mypw", newPassword: np });
+    pw = staffUser + SEP + np; try { sessionStorage.setItem(PW_KEY, pw); } catch (e) {}
+    el.value = ""; if (ms) { ms.textContent = "Listo, tu clave nueva ya está activa."; ms.className = "status ok"; }
+  } catch (e) { if (ms) { ms.textContent = e.message; ms.className = "status bad"; } }
+}
+var sales = { from: "", to: "", loading: false, err: "", data: null, open: {} };
+function pad2(n) { return ("0" + n).slice(-2); }
+function dstr(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+function salesDefaults() { if (!sales.from) { var n = new Date(); sales.from = dstr(new Date(n.getFullYear(), n.getMonth(), 1)); sales.to = dstr(n); } }
+async function fetchSales() { // trae el reporte sin redibujar (así no se pisan las cajas que se están escribiendo)
+  salesDefaults();
+  var f = document.getElementById("sfrom"), t = document.getElementById("sto");
+  if (f && f.value) sales.from = f.value; if (t && t.value) sales.to = t.value;
+  var a = new Date(sales.from + "T00:00:00").getTime(), z = new Date(sales.to + "T23:59:59").getTime();
+  if (!(a <= z)) { sales.err = "Revisá las fechas: «Desde» no puede ser posterior a «Hasta»."; return; }
+  sales.err = "";
+  try { var d = await oapi({ action: "salesreport", from: a, to: z }); sales.data = d.sellers || []; }
+  catch (e) { sales.err = e.message; }
+}
+async function loadSales() { sales.loading = true; render(); await fetchSales(); sales.loading = false; render(); }
+function salesTotals() { var t = { count: 0, total: 0, commission: 0 }; (sales.data || []).forEach(function (x) { t.count += x.count; t.total += x.total; t.commission += x.commission; }); return t; }
+function salesHtml() {
+  salesDefaults();
+  var h = '<section class="card"><h2>' + (isMgr() ? "Ventas y comisiones" : "Mis ventas") + '</h2><p class="note">Cuentan solo los pedidos <b>facturados a nombre del vendedor</b>, sin los cancelados. La fecha es la de la factura.</p>' +
+    '<div class="two"><label class="f" for="sfrom">Desde<input type="date" id="sfrom" value="' + esc(sales.from) + '"></label><label class="f" for="sto">Hasta<input type="date" id="sto" value="' + esc(sales.to) + '"></label></div>' +
+    '<button class="btn small" type="button" data-act="salesload">' + (sales.loading ? "Cargando…" : "Ver ventas") + "</button>";
+  if (sales.err) h += '<p class="status bad" role="status">' + esc(sales.err) + "</p>";
+  if (sales.data) {
+    if (!sales.data.length) h += '<p class="note">No hay ventas facturadas en ese período.</p>';
+    else {
+      var tt = salesTotals();
+      h += '<p class="status ok" role="status">' + tt.count + (tt.count === 1 ? " pedido facturado" : " pedidos facturados") + " · " + fmtMoney(tt.total) + (isMgr() ? " · <b>Comisiones: " + fmtMoney(tt.commission) + "</b>" : "") + "</p>" +
+        '<div class="row"><button class="btn ghost small" type="button" data-act="salesprint">🖨 Imprimir</button><button class="btn ghost small" type="button" data-act="salespdf">⬇ PDF</button><button class="btn ghost small" type="button" data-act="salescsv">Excel (CSV)</button></div><p class="status" id="sres" role="status"></p>';
+      h += sales.data.map(function (x) {
+        var open = !!sales.open[x.id];
+        return '<article class="card"><div class="edhead"><h2>' + esc(x.name) + (x.removed ? " (eliminado)" : "") + '</h2><span class="pill">' + x.count + (x.count === 1 ? " pedido" : " pedidos") + "</span></div>" +
+          '<div class="kv"><span>Vendido</span><span>' + fmtMoney(x.total) + "</span><span>Comisión</span><span><b>" + fmtMoney(x.commission) + "</b> (" + x.rate + "%)</span></div>" +
+          '<button class="btn ghost small" type="button" data-act="salesopen" data-id="' + esc(x.id) + '">' + (open ? "Ocultar detalle" : "Ver detalle") + "</button>" +
+          (open ? '<p class="note" style="margin-top:8px"><b>Productos vendidos</b></p><ul class="lines">' + x.products.map(function (p) { return "<li>" + p.qty + " x " + esc(p.name) + " — " + fmtMoney(p.amount) + " · comisión " + fmtMoney(p.commission) + " (" + x.rate + "%)" + "</li>"; }).join("") + "</ul>" +
+            '<p class="note"><b>Pedidos facturados</b></p><ul class="lines">' + x.orders.map(function (o) { return "<li>" + esc(o.code) + (o.ticket ? " · " + esc(o.ticket) : "") + " · " + esc(fmtDate(o.at)) + " · " + esc(o.name || o.cust) + " — " + fmtMoney(o.total) + " · comisión " + fmtMoney(o.commission) + "</li>"; }).join("") + "</ul>" : "") + "</article>";
+      }).join("");
+    }
+  }
+  return h + "</section>";
+}
+function salesReport() {
+  var tt = salesTotals();
+  return {
+    shop: cfg.name, title: "Ventas y comisiones", filename: "comisiones-" + slug + "-" + sales.from + "_" + sales.to + ".pdf",
+    subtitle: "Del " + sales.from + " al " + sales.to + " · solo pedidos facturados, sin cancelados · generado el " + fmtDate(Date.now()),
+    orders: sales.data.map(function (x) {
+      return { head: x.name + (x.removed ? " (eliminado)" : "") + " · comisión " + x.rate + "%", date: "", status: x.count + (x.count === 1 ? " pedido facturado" : " pedidos facturados"), who: "",
+        lines: x.products.map(function (p) { return p.qty + " x " + p.name + " — " + fmtMoney(p.amount) + " · comisión " + fmtMoney(p.commission) + " (" + x.rate + "%)"; }), note: "Pedidos: " + x.orders.map(function (o) { return o.code; }).join(", "),
+        total: fmtMoney(x.total) + " → comisión " + fmtMoney(x.commission) };
+    }),
+    grand: isMgr() ? fmtMoney(tt.commission) : "", grandLabel: "Total comisiones a pagar"
+  };
+}
+function salesCsv() {
+  var rows = [["Vendedor", "Comisión %", "Pedido", "Ticket", "Fecha factura", "Cliente", "Total pedido", "Comisión del pedido"]];
+  sales.data.forEach(function (x) { x.orders.forEach(function (o) { rows.push([x.name, x.rate, o.code, o.ticket, fmtDate(o.at), o.name || o.cust, o.total, o.commission]); }); });
+  downloadCsv("comisiones-" + slug + "-" + sales.from + "_" + sales.to + ".csv", rows);
+}
+var PERM_LABELS = [["cat", "Catálogo"], ["ped", "Pedidos"], ["fac", "Facturación"]];
+function permChecks(prefix, perms) {
+  return '<div class="f">Puede usar<div class="row">' + PERM_LABELS.map(function (x) {
+    return '<label class="check" for="' + prefix + x[0] + '"><input type="checkbox" id="' + prefix + x[0] + '"' + (perms && perms[x[0]] ? " checked" : "") + "> " + x[1] + "</label>";
+  }).join("") + "</div></div>";
+}
+function readPerms(prefix) { var o = {}; PERM_LABELS.forEach(function (x) { var el = document.getElementById(prefix + x[0]); o[x[0]] = !!(el && el.checked); }); return o; }
+function staffMsgText(u, pin, name) {
+  return "¡Hola" + (name ? " " + name : "") + "! Estos son tus datos para trabajar con el catálogo de " + cfg.name + ":\n\nPanel: " + location.origin + "/admin\nN.º de comercio: " + (cfg.num || "") + "\nUsuario: " + u + "\nClave: " + pin +
+    "\n\nEn el panel tocá \"Soy personal (entro con usuario)\". Desde \"Enviar catálogo\" mandás el enlace a tus clientes y los pedidos llegan al comercio a tu nombre.";
+}
+function waHref(tel, text) { var n = digits(tel); if (n.charAt(0) === "0") n = "595" + n.slice(1); return n.length >= 9 && n.length <= 15 ? "https://wa.me/" + n + "?text=" + encodeURIComponent(text) : ""; }
+function staffHtml() {
+  var h = '<section class="card"><h2>Personal</h2>';
+  if (stf.err) h += '<p class="status bad" role="status">' + esc(stf.err) + "</p>";
+  if (stf.loading && !stf.loaded) return h + '<p class="note">Cargando…</p></section>';
+  h += '<p class="note">' + esc(stf.planName || cfg.planName) + " · " + stf.list.length + " de " + stf.max + " personas.</p>";
+  if (!stf.max) return h + '<p class="note">Tu plan no incluye personal. Pedí el Plan B o C para habilitar usuarios para tu equipo de ventas.</p></section>';
+  h += '<p class="note">Cada persona entra con su usuario y clave, manda el catálogo a sus clientes desde su propio WhatsApp, y los pedidos llegan al WhatsApp del comercio con su nombre. No puede crear ni editar clientes.</p>';
+  if (stf.list.length < stf.max) {
+    h += '<h2 style="margin-top:6px">Nueva persona</h2>' +
+      '<label class="f" for="snName">Nombre<input type="text" id="snName" maxlength="60" autocomplete="off"></label>' +
+      '<label class="f" for="snTel">Teléfono / WhatsApp<input type="tel" id="snTel" autocomplete="off" placeholder="0981 123 456"></label>' +
+      '<label class="f" for="snUser">Usuario (3 a 20 letras o números)<input type="text" id="snUser" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false"></label>' +
+      '<label class="f" for="snPin">Clave (vacía = se genera sola)<input type="text" id="snPin" maxlength="40" autocomplete="off"></label>' +
+      '<label class="f" for="snCom">Comisión por ventas facturadas (%)<input type="text" inputmode="decimal" id="snCom" maxlength="6" autocomplete="off" placeholder="Ej: 5"></label>' +
+      permChecks("snp_", { ped: true }) +
+      '<button class="btn small" type="button" data-act="staffadd">Crear usuario</button>';
+    if (stf.created) {
+      var wl = waHref(stf.created.tel, staffMsgText(stf.created.user, stf.created.pin, stf.created.name));
+      h += '<p class="status ok" role="status">Usuario: <b>' + esc(stf.created.user) + "</b> · Clave: <b>" + esc(stf.created.pin) + "</b></p>" + (wl ? '<a class="btn small" target="_blank" rel="noopener" href="' + esc(wl) + '">Enviar datos por WhatsApp</a>' : "");
+    }
+  }
+  h += "</section>";
+  return h + salesHtml() + stf.list.map(function (x) {
+    var head = '<article class="card"><div class="edhead"><h2>' + esc(x.name) + '</h2><span class="pill' + (x.active ? " ok" : "") + '">' + (x.active ? "Activo" : "Desactivado") + "</span></div>";
+    if (stf.editing === x.id) {
+      return head + '<label class="f" for="seName">Nombre<input type="text" id="seName" maxlength="60" value="' + esc(x.name) + '"></label>' +
+        '<label class="f" for="seTel">Teléfono / WhatsApp<input type="tel" id="seTel" value="' + esc(x.tel) + '"></label>' +
+        '<label class="f" for="seCom">Comisión por ventas facturadas (%) — solo de esta persona<input type="text" inputmode="decimal" id="seCom" maxlength="6" value="' + esc(x.commission || "") + '"></label>' +
+        permChecks("sep_", x.perms) +
+        '<div class="row"><button class="btn small" type="button" data-act="staffsave" data-id="' + esc(x.id) + '">Guardar</button><button class="btn ghost small" type="button" data-act="staffcancel">Cancelar</button></div></article>';
+    }
+    var pn = PERM_LABELS.filter(function (p) { return x.perms && x.perms[p[0]]; }).map(function (p) { return p[1]; });
+    var pin = stf.pins[x.id];
+    return head + '<div class="kv"><span>Usuario</span><span>' + esc(x.user) + "</span><span>Teléfono</span><span>" + esc(x.tel || "—") + "</span><span>Puede usar</span><span>" + esc(pn.length ? pn.join(", ") : "Solo enviar catálogo") + "</span><span>Comisión</span><span>" + (x.commission || 0) + "%</span></div>" +
+      (pin ? '<p class="status ok" role="status">Usuario: <b>' + esc(x.user) + "</b> · Clave: <b>" + esc(pin) + "</b></p>" + (waHref(x.tel, "x") ? '<a class="btn small" target="_blank" rel="noopener" href="' + esc(waHref(x.tel, staffMsgText(x.user, pin, x.name))) + '">Enviar datos por WhatsApp</a>' : "") : "") +
+      (!pin && !x.canView ? '<p class="note">Cambió su clave: ya no se puede ver. Si la olvidó, generá una nueva.</p>' : "") +
+      '<div class="row">' + (x.canView && !pin ? '<button class="btn ghost small" type="button" data-act="staffshow" data-id="' + esc(x.id) + '">Ver clave</button>' : "") +
+      '<button class="btn ghost small" type="button" data-act="staffreset" data-id="' + esc(x.id) + '">Generar clave nueva</button></div>' +
+      '<div class="row"><button class="btn ghost small" type="button" data-act="staffedit" data-id="' + esc(x.id) + '">Editar</button>' +
+      '<button class="btn ghost small" type="button" data-act="stafftoggle" data-id="' + esc(x.id) + '">' + (x.active ? "Desactivar" : "Activar") + "</button>" +
+      '<button class="btn ghost danger small" type="button" data-act="staffdel" data-id="' + esc(x.id) + '">' + (stf.delFor === x.id ? "Sí, eliminar" : "Eliminar") + "</button></div>" +
+      (stf.delFor === x.id ? '<p class="note">Se borra su acceso. Sus pedidos anteriores se conservan. <button class="btn ghost small" type="button" data-act="staffdelno">Cancelar</button></p>' : "") + "</article>";
+  }).join("");
+}
+async function loadStaff() {
+  stf.loading = true; stf.err = ""; render();
+  try { var d = await oapi({ action: "stafflist" }); stf.list = d.staff || []; stf.max = d.max || 0; stf.planName = d.planName || ""; stf.loaded = true; }
+  catch (e) { stf.err = e.message; }
+  if (!sales.data && stf.max && !stf.err) await fetchSales();
+  stf.loading = false; render();
+}
+async function staffAct(act, id) {
+  var v = function (i) { var el = document.getElementById(i); return el ? el.value.trim() : ""; };
+  try {
+    if (act === "staffadd") {
+      var d = await oapi({ action: "staffadd", name: v("snName"), tel: v("snTel"), user: v("snUser"), pin: v("snPin"), commission: v("snCom"), perms: readPerms("snp_") });
+      stf.created = { user: v("snUser").toLowerCase(), pin: d.pin, name: v("snName"), tel: v("snTel") };
+    } else if (act === "staffsave") {
+      await oapi({ action: "staffedit", id: id, name: v("seName"), tel: v("seTel"), commission: v("seCom"), perms: readPerms("sep_"), active: (stf.list.filter(function (x) { return x.id === id; })[0] || {}).active !== false }); stf.editing = "";
+    } else if (act === "stafftoggle") {
+      var x = stf.list.filter(function (y) { return y.id === id; })[0];
+      await oapi({ action: "staffedit", id: id, name: x.name, tel: x.tel, perms: x.perms, active: !x.active });
+    } else if (act === "staffshow") { var r1 = await oapi({ action: "staffshow", id: id }); stf.pins[id] = r1.pin; }
+    else if (act === "staffreset") { var r2 = await oapi({ action: "staffreset", id: id }); stf.pins[id] = r2.pin; }
+    else if (act === "staffdel") {
+      if (stf.delFor !== id) { stf.delFor = id; render(); return; }
+      await oapi({ action: "staffdel", id: id }); stf.delFor = "";
+    }
+    stf.err = "";
+    var d2 = await oapi({ action: "stafflist" }); stf.list = d2.staff || []; stf.max = d2.max || 0;
+    if ((act === "staffsave" || act === "stafftoggle") && sales.data) await fetchSales();
+  } catch (e) { stf.err = e.message; }
+  render();
+}
+function pickerHtml() {
+  if (ord.loading && !ord.loaded) return '<p class="note">Cargando tus clientes registrados…</p>';
+  var list = ord.customers.filter(function (c) { return digits(c.tel).length >= 9; }).sort(function (a, b) { return String(a.name || "").localeCompare(String(b.name || ""), "es"); });
+  if (!list.length) return '<p class="note">Cuando tus clientes hagan su primer pedido con su teléfono, vas a poder elegirlos acá sin escribir el número.</p>';
+  return '<label class="f" for="cpick">Cliente registrado<select id="cpick" data-cfg="cpick"><option value="">Elegir de mis clientes (' + list.length + ")…</option>" +
+    list.map(function (c) { return '<option value="' + esc(c.code) + '">' + esc((c.name || "Sin nombre") + " · " + c.tel) + "</option>"; }).join("") + "</select></label>";
+}
+function sendLink() {
+  var n = digits(rcpt);
+  if (n.charAt(0) === "0") n = "595" + n.slice(1);
+  if (n.length < 9 || n.length > 15) return { err: "Escribí el WhatsApp del destinatario con código de país, por ejemplo 595981123456." };
+  return { href: "https://wa.me/" + n + "?text=" + encodeURIComponent(sendMsg.trim() + "\n\n" + catalogUrl()) };
+}
+function updateSend() { var el = document.getElementById("sendcat"); if (el) el.setAttribute("href", sendLink().href || "#"); }
+
+app.addEventListener("input", function (e) {
+  if (e.target.id === "q") { q = e.target.value; var r = document.getElementById("res"); if (r) r.innerHTML = tab === "ord" ? ordList() : custList(); return; }
+  if (e.target.getAttribute("data-fac")) { fac[e.target.getAttribute("data-fac")] = e.target.value; var tk = document.getElementById("tkt"); if (tk) tk.innerHTML = ticketHtml(); return; }
+  var t = e.target, pid = t.getAttribute("data-pid"), f = t.getAttribute("data-field"), c = t.getAttribute("data-cfg");
+  if (pid && f) {
+    var p = byId(pid); if (!p) return;
+    if (f === "price" || f === "old") p[f] = parseInt(digits(t.value), 10) || 0; else p[f] = t.value;
+    markDirty();
+  } else if (c === "admin") {
+    cfg.admin = t.value; markDirty();
+    var h = document.getElementById("adminHint"); if (h) h.textContent = "Los pedidos llegan a +" + digits(t.value) + ". Usá el código de país, por ejemplo 595.";
+  } else if (c === "billing") { cfg.billing = t.checked; markDirty(); }
+  else if (c === "name" || c === "color" || c === "subtitle" || c === "welcome" || c === "currency" || c === "orderTitle" || c === "newPassword" || c === "ruc" || c === "dir" || c === "tel") {
+    cfg[c] = t.value; markDirty(); if (c === "name") syncMsg();
+  } else if (c === "cpick") {
+    var cu = ord.customers.filter(function (x) { return x.code === t.value; })[0];
+    if (cu) {
+      rcpt = digits(cu.tel); var ri = document.getElementById("rcpt"); if (ri) ri.value = rcpt; updateSend();
+      var ss = document.getElementById("sstatus"); if (ss) { ss.textContent = "Se cargó el número de " + (cu.name || cu.code) + "."; ss.className = "status ok"; }
+    }
+  } else if (c === "rcpt") { rcpt = t.value; updateSend(); }
+  else if (c === "sendMsg") { sendMsg = t.value; sendEdited = true; updateSend(); }
+});
+app.addEventListener("change", function (e) {
+  var t = e.target;
+  if (t.getAttribute("data-ofilter")) { ord.filter = t.value; var rr = document.getElementById("res"); if (rr) rr.innerHTML = ordList(); return; }
+  if (t.getAttribute("data-ostatus")) { setStatus(t.getAttribute("data-ostatus"), t.value); return; }
+  if (t.id === "logoFile" && t.files.length) { setLogo(t.files[0]); return; }
+  if (t.getAttribute("data-cfg") === "billing") { cfg.billing = t.checked; markDirty(); return; }
+  if (t.type === "file" && t.getAttribute("data-pid")) { var p = byId(t.getAttribute("data-pid")); if (p && t.files.length) addPhotos(p, t.files); }
+});
+app.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.target.id === "pw" || e.target.id === "slug" || e.target.id === "usr")) doLogin(); });
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-act]"); if (!b) return;
+  var act = b.getAttribute("data-act"), pid = b.getAttribute("data-pid");
+  if (act === "tab-cat") { tab = "cat"; render(); return; }
+  if (act === "tab-send") { tab = "send"; if (!ord.loaded) loadOrders(); else render(); return; }
+  if (act === "tab-staff") { tab = "staff"; if (!stf.loaded) loadStaff(); else render(); return; }
+  if (act === "tab-mis") { tab = "mis"; loadSales(); return; }
+  if (act === "salesload") { loadSales(); return; }
+  if (act === "salesopen") { var sid = b.getAttribute("data-id"); sales.open[sid] = !sales.open[sid]; render(); return; }
+  if (act === "salesprint") { VLReport.print(salesReport()); return; }
+  if (act === "salespdf") { var sr = document.getElementById("sres"); if (sr) sr.textContent = "Generando PDF…"; VLReport.pdf(salesReport(), function (er) { var r4 = document.getElementById("sres"); if (r4) { r4.textContent = er ? er.message : "PDF descargado."; r4.className = "status " + (er ? "bad" : "ok"); } }); return; }
+  if (act === "salescsv") { salesCsv(); return; }
+  if (act === "mypw") { myPw(); return; }
+  if (act === "staffadd" || act === "staffsave" || act === "stafftoggle" || act === "staffshow" || act === "staffreset" || act === "staffdel") { staffAct(act, b.getAttribute("data-id")); return; }
+  if (act === "staffedit") { stf.editing = b.getAttribute("data-id"); render(); return; }
+  if (act === "staffcancel") { stf.editing = ""; render(); return; }
+  if (act === "staffdelno") { stf.delFor = ""; render(); return; }
+  if (act === "oprint") { VLReport.print(ordReport()); return; }
+  if (act === "opdf") { var rs = document.getElementById("rstatus"); if (rs) rs.textContent = "Generando PDF…"; VLReport.pdf(ordReport(), function (er) { var r2 = document.getElementById("rstatus"); if (r2) { r2.textContent = er ? er.message : "PDF descargado."; r2.className = "status " + (er ? "bad" : "ok"); } }); return; }
+  if (act === "delord") { deleteOrder(b.getAttribute("data-code")); return; }
+  if (act === "delordno") { ord.delOrd = ""; var r3 = document.getElementById("res"); if (r3) r3.innerHTML = ordList(); return; }
+  if (act === "mdeliv") { toggleDelivered(b.getAttribute("data-code")); return; }
+  if (act === "minv") { toggleInvoiced(b.getAttribute("data-code")); return; }
+  if (act === "avisos") { enableAlerts(); return; }
+  if (act === "closealert") { var bx = document.getElementById("alerts"); if (bx) bx.innerHTML = ""; setTitleCount(); return; }
+  if (act === "seeord") { var bx2 = document.getElementById("alerts"); if (bx2) bx2.innerHTML = ""; setTitleCount(); tab = "ord"; q = ""; loadOrders(); return; }
+  if (act === "tab-fac") { tab = "fac"; if (!ord.loaded) loadOrders(); else render(); return; }
+  if (act === "facturar") { fac.filterCust = ""; fac.ord = b.getAttribute("data-code"); fac.cust = b.getAttribute("data-cust"); tab = "fac"; loadTicket(); return; }
+  if (act === "fload") { fac.cust = (document.getElementById("fcust") || {}).value || ""; fac.ord = (document.getElementById("ford") || {}).value || "";
+    fac.err = ""; fac.filterCust = "";
+    if (fac.ord.trim()) { loadTicket(true); return; }
+    if (fac.cust.trim()) { fac.filterCust = normCust(fac.cust); fac.data = null; render(); return; }
+    fac.err = "Escribí un código de pedido o de cliente."; render(); return; }
+  if (act === "fall") { fac.filterCust = ""; fac.cust = ""; fac.ord = ""; render(); return; }
+  if (act === "fmark") { facMark(); return; }
+  if (act === "fclose") { fac.data = null; fac.err = ""; tab = "ord"; render(); return; }
+  if (act === "fwa") { facSend(); return; }
+  if (act === "fcopy") { facCopy(); return; }
+  if (act === "fprint") { facPrint(); return; }
+  if (act === "tab-ord" || act === "tab-cust") { tab = act === "tab-ord" ? "ord" : "cust"; q = ""; loadOrders(); return; }
+  if (act === "reload") { loadOrders(); return; }
+  if (act === "newcust") { newCust(); return; }
+  if (act === "sendcust") { sendData(b.getAttribute("data-code")); return; }
+  if (act === "editcust") { ord.editing = b.getAttribute("data-code"); ord.delFor = ""; render(); return; }
+  if (act === "canceleditcust") { ord.editing = ""; render(); return; }
+  if (act === "savecust") { saveCust(b.getAttribute("data-code")); return; }
+  if (act === "delcust") { delCust(b.getAttribute("data-code")); return; }
+  if (act === "canceldel") { ord.delFor = ""; render(); return; }
+  if (act === "showpin") { showPin(b.getAttribute("data-code")); return; }
+  if (act === "resetpin") { resetPin(b.getAttribute("data-code")); return; }
+  if (act === "toggle") { var cd = b.getAttribute("data-code"); openOrder = openOrder === cd ? "" : cd; render(); return; }
+  if (act === "csvo") {
+    downloadCsv("pedidos-" + slug + ".csv", [["Pedido", "Fecha", "Cliente", "Nombre", "RUC/C.I.", "Teléfono", "Ubicación", "Total", "Estado", "Productos", "Notas"]].concat(ord.orders.map(function (o) {
+      var bl = o.billing || {}; return [o.code, fmtDate(o.created), o.cust, bl.name, bl.ruc, bl.tel, bl.map, o.total, o.status, (o.items || []).map(function (i) { return i.qty + " x " + i.name; }).join(" | "), o.notes]; })));
+    return;
+  }
+  if (act === "csvc") {
+    downloadCsv("clientes-" + slug + ".csv", [["Código", "Nombre", "RUC/C.I.", "Teléfono", "Dirección", "Correo", "Ubicación", "Pedidos", "Último pedido"]].concat(ord.customers.map(function (c) { return [c.code, c.name, c.ruc, c.tel, c.dir, c.mail, c.map, c.orders, fmtDate(c.last)]; })));
+    return;
+  }
+  if (act === "login") { doLogin(); }
+  else if (act === "staffmode") { staffMode = !staffMode; loginErr = ""; var sv = (document.getElementById("slug") || {}).value; if (sv) lastSlug = sv; render(); }
+  else if (act === "rmlogo") { cfg.logoData = ""; cfg.removeLogo = true; markDirty(); render(); }
+  else if (act === "logout") { stopPolling(); fac = { cust: "", ord: "", data: null, err: "", busy: false, name: "", ruc: "", tel: "", pay: "Efectivo", note: "" }; cfg = null; pw = ""; me = null; staffMode = false; staffUser = ""; sales = { from: "", to: "", loading: false, err: "", data: null, open: {} }; stf = { loaded: false, loading: false, err: "", list: [], max: 0, planName: "", created: null, editing: "", delFor: "", pins: {}, msg: "" }; tab = "cat"; ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {}, pins: {} }; try { sessionStorage.removeItem(PW_KEY); } catch (er) {} render(); }
+  else if (act === "save") { save(); }
+  else if (act === "add") {
+    cfg.products.push({ id: nextId(), name: "", desc: "", price: 0, old: 0, offer: "", imgs: [] }); markDirty(); render();
+    var el = document.getElementById("n" + cfg.products[cfg.products.length - 1].id); if (el) { el.focus(); el.scrollIntoView({ block: "center" }); }
+  } else if (act === "del") {
+    var id = +pid;
+    if (confirmId === id) { cfg.products = cfg.products.filter(function (p) { return p.id !== id; }); confirmId = null; dirty = true; msg = ""; msgKind = ""; }
+    else confirmId = id;
+    render();
+  } else if (act === "up" || act === "down") {
+    var i = cfg.products.findIndex(function (p) { return String(p.id) === pid; }), j = act === "up" ? i - 1 : i + 1;
+    if (i > -1 && j > -1 && j < cfg.products.length) { var t = cfg.products[i]; cfg.products[i] = cfg.products[j]; cfg.products[j] = t; dirty = true; msg = ""; msgKind = ""; render(); }
+  } else if (act === "rmimg") {
+    var pr = byId(pid); if (pr) { pr.imgs.splice(+b.getAttribute("data-i"), 1); dirty = true; msg = ""; msgKind = ""; render(); }
+  } else if (act === "sendcat") {
+    var r = sendLink(), st = document.getElementById("sstatus");
+    if (r.err) { e.preventDefault(); st.textContent = r.err; st.className = "status bad"; }
+    else { st.textContent = "Se abrió WhatsApp con el mensaje listo para enviar."; st.className = "status ok"; }
+  }
+});
+window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+(function () { var saved = "", sl = ""; try { saved = sessionStorage.getItem(PW_KEY) || ""; sl = sessionStorage.getItem(SLUG_KEY) || ""; } catch (e) {} if (saved && sl) enter(sl, saved); else render(); })();
+</script>
+</body></html>
