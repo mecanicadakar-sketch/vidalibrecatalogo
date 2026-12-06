@@ -1,6 +1,6 @@
 // POST /api/order {c, items:[{id,qty}], customer:{name,ruc,tel,dir,mail}, notes, device}
 // Registra el pedido y al cliente, y devuelve el código de pedido (P-0001) y el de cliente (C-0001).
-const { redis, parse, getShop, newCustCode, resolveSlug, sendError, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad } = require("./_lib");
+const { redis, parse, getShop, PLANS, planOf, newCustCode, resolveSlug, sendError, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad } = require("./_lib");
 
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 const codeOf = (s) => { const m = String(s || "").trim().match(/^(clx|c)-?(\d+)$/i); return m ? (m[1].toLowerCase() === "clx" ? "CLX-" + m[2] : pad("C", parseInt(m[2], 10))) : ""; };
@@ -23,6 +23,10 @@ module.exports = async (req, res) => {
       if (!r) { await new Promise((x) => setTimeout(x, 600)); return res.status(404).json({ error: "No encontramos ese código de cliente." }); }
       return res.status(200).json({ ok: true, code: cc, name: mask(r.name) });
     }
+
+    // Vendedor: el enlace que envía el personal trae ?v=<id>. Solo cuenta si ese usuario existe y está activo.
+    const sv = clean(body.v, 12);
+    const seller = sv && PLANS[planOf(shop)].staff > 0 ? (shop.staff || []).find((x) => x.id === sv && x.active !== false) || null : null;
 
     // Productos: el precio y el nombre salen de la base de datos, no del navegador.
     const want = new Map();
@@ -77,13 +81,13 @@ module.exports = async (req, res) => {
 
     const [on] = await redis([["INCR", seqKey(slug, "ord")]]);
     const orderCode = pad("P", on);
-    const order = { code: orderCode, cust: code, items: lines, total, notes: clean(body.notes, 300), status: "nuevo", created: now,
+    const order = { code: orderCode, cust: code, items: lines, total, notes: clean(body.notes, 300), status: "nuevo", created: now, ...(seller ? { seller: seller.id, sellerName: seller.name } : {}),
       billing: { name: cust.name || rec.name, ruc: cust.ruc || rec.ruc, tel: cust.tel || rec.tel, dir: cust.dir || rec.dir, mail: cust.mail || rec.mail, map: cust.map || rec.map } };
     const cmds = [["SET", custKey(slug, code), JSON.stringify(rec)], ["SADD", custsSet(slug), code],
       ["SET", ordKey(slug, orderCode), JSON.stringify(order)], ["SADD", ordersSet(slug), orderCode]];
     if (key && !knownRec) cmds.push(["SET", custIdx(slug, key), code]);
     await redis(cmds);
-    return res.status(200).json({ orderCode, customerCode: code, total });
+    return res.status(200).json({ orderCode, customerCode: code, total, seller: seller ? seller.name : "" });
   } catch (e) {
     return sendError(res, e);
   }

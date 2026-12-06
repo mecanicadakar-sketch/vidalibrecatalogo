@@ -1,6 +1,6 @@
 // POST /api/save {slug, password, settings:{name,color,admin,logo,removeLogo,newPassword}, products:[...]}
 // Cada foto llega como data:image/... (nueva) o como /api/img?c=..&id=..&i=.. (ya guardada).
-const { redis, parse, verifyShop, getShop, slugify, newSlugOk, aliasKey, PLANS, planOf, hashPw, readCatalog, sendError, slugOf, shopKey, logoKey, metaKey, prodKey } = require("./_lib");
+const { redis, parse, verifyAuth, getShop, slugify, newSlugOk, aliasKey, PLANS, planOf, hashPw, readCatalog, sendError, slugOf, shopKey, logoKey, metaKey, prodKey } = require("./_lib");
 
 const str = (s, n) => String(s == null ? "" : s).slice(0, n);
 const num = (v) => Math.max(0, Math.min(999999999, parseInt(v, 10) || 0));
@@ -10,8 +10,10 @@ module.exports = async (req, res) => {
   const body = req.body && typeof req.body === "object" ? req.body : {};
   const slug = slugOf(body.slug);
   try {
-    const shop = await verifyShop(slug, body.password);
-    if (!shop) return res.status(401).json({ error: "Negocio o clave incorrectos." });
+    const auth = await verifyAuth(slug, body.password);
+    if (!auth) return res.status(401).json({ error: "Negocio o clave incorrectos." });
+    const shop = auth.shop, staff = auth.staff;
+    if (staff && !(staff.perms && staff.perms.cat)) return res.status(403).json({ error: "Tu usuario no tiene permiso para editar el catálogo." });
 
     const list = Array.isArray(body.products) ? body.products : null;
     const plan = PLANS[planOf(shop)];
@@ -19,7 +21,9 @@ module.exports = async (req, res) => {
     if (list.length > plan.max) return res.status(400).json({ error: "Tu " + plan.name + " permite hasta " + plan.max + " artículos. Quitá algunos o pedí un plan mayor." });
 
     // Datos del negocio
-    const s = body.settings && typeof body.settings === "object" ? body.settings : {};
+    // El personal solo cambia productos: los datos del negocio, el logo y las claves quedan como están.
+    const s = staff ? { name: shop.name, color: shop.color, admin: shop.admin, subtitle: shop.subtitle, welcome: shop.welcome, currency: shop.currency, orderTitle: shop.orderTitle, billing: shop.billing, ruc: shop.ruc, dir: shop.dir, tel: shop.tel }
+      : body.settings && typeof body.settings === "object" ? body.settings : {};
     const next = Object.assign({}, shop);
     const name = str(s.name, 60).trim();
     if (name.length < 2) return res.status(400).json({ error: "Escribí el nombre del negocio." });
@@ -42,7 +46,7 @@ module.exports = async (req, res) => {
     }
     next.color = /^#[0-9a-fA-F]{6}$/.test(s.color || "") ? s.color.toLowerCase() : shop.color || "#0f7a52";
     const admin = String(s.admin || "").replace(/\D/g, "");
-    if (admin.length < 9 || admin.length > 15) return res.status(400).json({ error: "Revisá el WhatsApp: usá el código de país, por ejemplo 595981123456." });
+    if (!staff && (admin.length < 9 || admin.length > 15)) return res.status(400).json({ error: "Revisá el WhatsApp: usá el código de país, por ejemplo 595981123456." });
     next.admin = admin;
     next.subtitle = str(s.subtitle, 30).trim() || "Catálogo";
     next.welcome = str(s.welcome, 220).trim();

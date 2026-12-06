@@ -162,9 +162,9 @@ const newSlugOk = (s) => SLUG_RE.test(s) && !RESERVED.has(s) && !/^(cmx|clx)-\d+
 
 // Planes de la app. Los negocios sin plan guardado (anteriores) quedan con el plan Empresario.
 const PLANS = {
-  gratis: { name: "Plan A · Gratuito", max: 10, maxImgs: 1, portal: false },
-  emprendedor: { name: "Plan B · Emprendedor", max: 100, maxImgs: 3, portal: true },
-  empresario: { name: "Plan C · Empresario", max: 1000, maxImgs: 5, portal: true },
+  gratis: { name: "Plan A · Gratuito", max: 10, maxImgs: 1, portal: false, staff: 0 },
+  emprendedor: { name: "Plan B · Emprendedor", max: 100, maxImgs: 3, portal: true, staff: 2 },
+  empresario: { name: "Plan C · Empresario", max: 1000, maxImgs: 5, portal: true, staff: 5 },
 };
 const planOf = (shop) => (shop && PLANS[shop.plan] ? shop.plan : "empresario");
 
@@ -219,10 +219,22 @@ async function resolveLogin(input) {
   const shop = await getShop(slug);
   return shop && !shop.num ? slug : null;
 }
-async function verifyShop(slug, password) {
+// Credencial: la clave del gerente sola, o "usuario" + SEP + "clave" para el personal.
+const SEP = "\u001f";
+async function verifyAuth(slug, cred) {
   const shop = await getShop(slugOf(slug));
-  if (!shop) { checkPw(password, "00:00"); return null; }
-  return checkPw(password, shop.pw) ? shop : null;
+  const c = String(cred == null ? "" : cred), i = c.indexOf(SEP);
+  if (!shop) { checkPw(c, "00:00"); return null; }
+  if (i < 0) return checkPw(c, shop.pw) ? { shop, staff: null } : null;
+  const user = c.slice(0, i).trim().toLowerCase(), pass = c.slice(i + 1);
+  const st = PLANS[planOf(shop)].staff > 0 ? (shop.staff || []).find((x) => x.user === user && x.active !== false) : null;
+  if (!st) { checkPw(pass, "00:00"); return null; }
+  return checkPw(pass, st.pw) ? { shop, staff: st } : null;
+}
+// Solo gerente: las acciones que no admiten personal usan esta (rechaza credenciales de personal).
+async function verifyShop(slug, password) {
+  const a = await verifyAuth(slug, password);
+  return a && !a.staff ? a.shop : null;
 }
 
 // Catálogo público: sin fotos en base64, solo con sus direcciones.
@@ -270,6 +282,6 @@ function sendError(res, e) {
 }
 
 module.exports = {
-  redis, parse, masterOk, ownerOk, hashPw, checkPw, slugOf, newSlugOk, getShop, verifyShop, resolveLogin, resolveSlug, slugify, aliasKey, readCatalog, sendError, encText, decText, newCustCode, newShopNum, numKey, PLANS, planOf,
+  redis, parse, masterOk, ownerOk, hashPw, checkPw, slugOf, newSlugOk, getShop, verifyShop, verifyAuth, resolveLogin, resolveSlug, slugify, aliasKey, readCatalog, sendError, encText, decText, newCustCode, newShopNum, numKey, PLANS, planOf,
   KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad, codeNum,
 };
