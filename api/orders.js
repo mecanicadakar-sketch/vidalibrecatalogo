@@ -1,6 +1,6 @@
 // POST /api/orders {slug, password, action:"list"|"status", ...}: pedidos y clientes de un comercio.
 const crypto = require("crypto");
-const { redis, parse, verifyAuth, shopKey, hashPw, encText, decText, newCustCode, PLANS, planOf, sendError, slugOf, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad, codeNum } = require("./_lib");
+const { redis, parse, verifyAuth, shopKey, hashPw, encText, decText, newCustCode, PLANS, planOf, sendError, slugOf, returnStock, reserveStock, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad, codeNum } = require("./_lib");
 
 const STATUS = ["nuevo", "preparando", "entregado", "cancelado"];
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
@@ -123,6 +123,17 @@ module.exports = async (req, res) => {
       const o = parse(raw);
       if (!o) return res.status(404).json({ error: "No existe ese pedido." });
       if (!mine(o)) return deny();
+      // Existencias: cancelar devuelve lo descontado; reactivar un pedido cancelado lo vuelve a descontar.
+      if (Array.isArray(o.stockApplied) && o.stockApplied.length) {
+        if (b.status === "cancelado" && o.status !== "cancelado" && !o.stockBack) { await returnStock(slug, o.stockApplied); o.stockBack = true; }
+        else if (b.status !== "cancelado" && o.status === "cancelado" && o.stockBack) {
+          const pk = (await redis([["MGET", ...o.stockApplied.map((a) => prodKey(slug, a.id))]]))[0] || [];
+          const again = o.stockApplied.filter((a, i) => { const p = parse(pk[i]); return p && p.track; }).map((a) => ({ id: a.id, qty: a.qty, name: (o.items.find((x) => x.id === a.id) || {}).name || "Producto" }));
+          const r = again.length ? await reserveStock(slug, again) : { ok: true };
+          if (!r.ok) return res.status(409).json({ error: "No se puede reactivar el pedido: " + r.error });
+          o.stockBack = false;
+        }
+      }
       o.status = b.status;
       await redis([["SET", ordKey(slug, code), JSON.stringify(o)]]);
       return res.status(200).json({ ok: true });
@@ -134,6 +145,8 @@ module.exports = async (req, res) => {
       const [raw] = await redis([["GET", ordKey(slug, code)]]);
       const o = parse(raw);
       if (!o) return res.status(404).json({ error: "No existe ese pedido." });
+      // Si el pedido todavía no se entregó ni se facturó, al borrarlo vuelve el stock.
+      if (Array.isArray(o.stockApplied) && !o.stockBack && o.status !== "cancelado" && o.status !== "entregado" && !(o.invoice || o.invoiced)) await returnStock(slug, o.stockApplied);
       const cmds = [["DEL", ordKey(slug, code)], ["SREM", ordersSet(slug), code]];
       if (o.cust) {
         const [craw] = await redis([["GET", custKey(slug, o.cust)]]);

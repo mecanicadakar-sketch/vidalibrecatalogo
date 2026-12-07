@@ -1,6 +1,6 @@
 // POST /api/order {c, items:[{id,qty}], customer:{name,ruc,tel,dir,mail}, notes, device}
 // Registra el pedido y al cliente, y devuelve el código de pedido (P-0001) y el de cliente (C-0001).
-const { redis, parse, getShop, PLANS, planOf, newCustCode, resolveSlug, sendError, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad } = require("./_lib");
+const { redis, parse, getShop, PLANS, planOf, newCustCode, resolveSlug, sendError, prodKey, reserveStock, returnStock, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad } = require("./_lib");
 
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 const codeOf = (s) => { const m = String(s || "").trim().match(/^(clx|c)-?(\d+)$/i); return m ? (m[1].toLowerCase() === "clx" ? "CLX-" + m[2] : pad("C", parseInt(m[2], 10))) : ""; };
@@ -37,13 +37,15 @@ module.exports = async (req, res) => {
     if (!want.size) return res.status(400).json({ error: "No elegiste ningún producto." });
     const ids = [...want.keys()];
     const rows = (await redis([["MGET", ...ids.map((id) => prodKey(slug, id))]]))[0] || [];
-    const lines = []; let total = 0;
-    ids.forEach((id, i) => {
-      const p = parse(rows[i]);
-      if (!p) return;
+    const lines = [], tracked = []; let total = 0;
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i], p = parse(rows[i]);
+      if (!p) continue;
+      if (p.out) return res.status(409).json({ error: p.name + " está agotado. Sacalo del pedido." });
       lines.push({ id, name: p.name, price: p.price, qty: want.get(id) });
+      if (p.track) tracked.push({ id, name: p.name, qty: want.get(id) });
       total += p.price * want.get(id);
-    });
+    }
     if (!lines.length) return res.status(400).json({ error: "Los productos elegidos ya no están disponibles. Actualizá la página." });
 
     // Cliente
@@ -79,14 +81,24 @@ module.exports = async (req, res) => {
     }
     rec.orders = (rec.orders || 0) + 1; rec.last = now; if (!knownRec) rec.idx = key;
 
-    const [on] = await redis([["INCR", seqKey(slug, "ord")]]);
-    const orderCode = pad("P", on);
-    const order = { code: orderCode, cust: code, items: lines, total, notes: clean(body.notes, 300), status: "nuevo", created: now, ...(seller ? { seller: seller.id, sellerName: seller.name } : {}),
-      billing: { name: cust.name || rec.name, ruc: cust.ruc || rec.ruc, tel: cust.tel || rec.tel, dir: cust.dir || rec.dir, mail: cust.mail || rec.mail, map: cust.map || rec.map } };
-    const cmds = [["SET", custKey(slug, code), JSON.stringify(rec)], ["SADD", custsSet(slug), code],
-      ["SET", ordKey(slug, orderCode), JSON.stringify(order)], ["SADD", ordersSet(slug), orderCode]];
-    if (key && !knownRec) cmds.push(["SET", custIdx(slug, key), code]);
-    await redis(cmds);
+    // Descuento de stock (atómico): si algo no alcanza, no se crea el pedido.
+    let stockApplied = [];
+    if (tracked.length) {
+      const r = await reserveStock(slug, tracked);
+      if (!r.ok) return res.status(409).json({ error: r.error });
+      stockApplied = r.applied;
+    }
+    let orderCode = "";
+    try {
+      const [on] = await redis([["INCR", seqKey(slug, "ord")]]);
+      orderCode = pad("P", on);
+      const order = { code: orderCode, cust: code, items: lines, total, notes: clean(body.notes, 300), status: "nuevo", created: now, ...(stockApplied.length ? { stockApplied } : {}), ...(seller ? { seller: seller.id, sellerName: seller.name } : {}),
+        billing: { name: cust.name || rec.name, ruc: cust.ruc || rec.ruc, tel: cust.tel || rec.tel, dir: cust.dir || rec.dir, mail: cust.mail || rec.mail, map: cust.map || rec.map } };
+      const cmds = [["SET", custKey(slug, code), JSON.stringify(rec)], ["SADD", custsSet(slug), code],
+        ["SET", ordKey(slug, orderCode), JSON.stringify(order)], ["SADD", ordersSet(slug), orderCode]];
+      if (key && !knownRec) cmds.push(["SET", custIdx(slug, key), code]);
+      await redis(cmds);
+    } catch (e) { if (stockApplied.length) await returnStock(slug, stockApplied).catch(() => {}); throw e; }
     return res.status(200).json({ orderCode, customerCode: code, total, seller: seller ? seller.name : "" });
   } catch (e) {
     return sendError(res, e);

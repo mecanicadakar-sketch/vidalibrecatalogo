@@ -1,6 +1,6 @@
 // POST /api/save {slug, password, settings:{name,color,admin,logo,removeLogo,newPassword}, products:[...]}
 // Cada foto llega como data:image/... (nueva) o como /api/img?c=..&id=..&i=.. (ya guardada).
-const { redis, parse, verifyAuth, getShop, slugify, newSlugOk, aliasKey, PLANS, planOf, hashPw, readCatalog, sendError, slugOf, shopKey, logoKey, metaKey, prodKey } = require("./_lib");
+const { redis, parse, verifyAuth, getShop, slugify, newSlugOk, aliasKey, PLANS, planOf, hashPw, readCatalog, sendError, slugOf, shopKey, logoKey, metaKey, prodKey, stkKey } = require("./_lib");
 
 const str = (s, n) => String(s == null ? "" : s).slice(0, n);
 const num = (v) => Math.max(0, Math.min(999999999, parseInt(v, 10) || 0));
@@ -72,6 +72,11 @@ module.exports = async (req, res) => {
     const [metaRaw] = await redis([["GET", metaKey(slug)]]);
     const oldMeta = parse(metaRaw) || {};
     const oldIds = (oldMeta.order || []).filter((n) => Number.isInteger(n));
+    // El personal edita los productos que ya existen: no agrega ni elimina.
+    if (staff) {
+      const cur = new Set(oldIds), ids = list.map((p) => parseInt(p.id, 10));
+      if (list.length !== oldIds.length || new Set(ids).size !== ids.length || ids.some((i) => !cur.has(i))) return res.status(403).json({ error: "El personal puede editar los productos, pero no agregar ni eliminar. Eso lo hace el gerente." });
+    }
     const needed = new Set();
     list.forEach((p) => (Array.isArray(p.imgs) ? p.imgs : []).forEach((u) => {
       const m = typeof u === "string" && u.match(/^\/api\/img\?c=([a-z0-9-]+)&id=(\d+)&i=(\d)/);
@@ -93,18 +98,29 @@ module.exports = async (req, res) => {
       const imgs = [];
       for (const u of (Array.isArray(p.imgs) ? p.imgs : []).slice(0, plan.maxImgs)) {
         if (typeof u !== "string") continue;
-        if (/^data:image\/(jpeg|png|webp);base64,/.test(u) && u.length < 700000) { imgs.push(u); continue; }
+        if (/^data:image\/(jpeg|png|webp);base64,/.test(u) && u.length < 200000) { imgs.push(u); continue; }
         const m = u.match(/^\/api\/img\?c=([a-z0-9-]+)&id=(\d+)&i=(\d)/);
         const keep = m && m[1] === slug && oldData[+m[2]] && Array.isArray(oldData[+m[2]].imgs) ? oldData[+m[2]].imgs[+m[3]] : null;
         if (keep) imgs.push(keep);
       }
-      const rec = { name: str(p.name, 120).trim(), desc: str(p.desc, 600).trim(), price: num(p.price), old: num(p.old), offer: str(p.offer, 160).trim(), imgs, v };
+      // Existencias: vacío = sin control de stock. Con número, se descuenta solo con cada pedido.
+      // Si el gerente no tocó el número (stock0 = el que cargó el panel), no se pisa lo que ya descontaron los pedidos.
+      const hasStock = p.stock !== null && p.stock !== undefined && String(p.stock).trim() !== "";
+      const stock = hasStock ? Math.max(0, Math.min(999999, parseInt(String(p.stock).replace(/\D/g, ""), 10) || 0)) : null;
+      const rec = { name: str(p.name, 120).trim(), desc: str(p.desc, 600).trim(), price: num(p.price), old: num(p.old), offer: str(p.offer, 160).trim(), imgs, track: stock !== null, out: p.out === true, v };
       if (!rec.name || !rec.price) return res.status(400).json({ error: "Cada producto necesita título y precio." });
-      await redis([["SET", prodKey(slug, id), JSON.stringify(rec)]]);
+      const stockCmds = [];
+      if (stock === null) stockCmds.push(["DEL", stkKey(slug, id)]);
+      else {
+        const [curRaw] = await redis([["GET", stkKey(slug, id)]]);
+        const untouched = curRaw != null && p.stock0 !== null && p.stock0 !== undefined && String(p.stock0).trim() !== "" && parseInt(p.stock0, 10) === stock;
+        if (!untouched) stockCmds.push(["SET", stkKey(slug, id), String(stock)]);
+      }
+      await redis([["SET", prodKey(slug, id), JSON.stringify(rec)], ...stockCmds]);
       order.push(id);
     }
     const removed = oldIds.filter((id) => !seen.has(id));
-    if (removed.length) await redis([["DEL", ...removed.map((id) => prodKey(slug, id))]]);
+    if (removed.length) await redis([["DEL", ...removed.map((id) => prodKey(slug, id))], ["DEL", ...removed.map((id) => stkKey(slug, id))]]);
     cmds.push(["SET", metaKey(slug), JSON.stringify({ order, v, seq: Math.max(nextId - 1, ...order) })]);
     cmds.push(["SET", shopKey(slug), JSON.stringify(next)]);
     await redis(cmds.concat(aliasCmds));
