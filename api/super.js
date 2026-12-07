@@ -1,9 +1,21 @@
 // POST /api/super {password, action, ...}: panel del dueño de la app (alta y baja de negocios).
-const { redis, parse, masterOk, ownerOk, encText, decText, checkPw, newShopNum, numKey, PLANS, planOf, hashPw, newSlugOk, slugOf, aliasKey, sendError, KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet } = require("./_lib");
+const { redis, parse, masterOk, ownerOk, googleSession, GOOGLE_CLIENT_ID, ownerMail, encText, decText, checkPw, newShopNum, numKey, PLANS, planOf, hashPw, newSlugOk, slugOf, aliasKey, sendError, KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet } = require("./_lib");
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "Método no permitido." });
   const b = req.body && typeof req.body === "object" ? req.body : {};
+  // Entrar con Google: se valida el token con Google y solo pasa el correo del dueño (OWNER_EMAIL).
+  if (b.action === "google") {
+    try {
+      if (!process.env.MASTER_PASSWORD) return res.status(500).json({ error: "Falta configurar MASTER_PASSWORD en Vercel." });
+      if (!ownerMail()) return res.status(500).json({ error: "Para entrar con Google falta configurar OWNER_EMAIL en Vercel." });
+      const r = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(String(b.credential || "")));
+      const t = r.ok ? await r.json() : null;
+      const good = t && t.aud === GOOGLE_CLIENT_ID && String(t.email_verified) === "true" && /^(https:\/\/)?accounts\.google\.com$/.test(t.iss || "") && Number(t.exp) * 1000 > Date.now() && String(t.email || "").toLowerCase() === ownerMail();
+      if (!good) { await new Promise((x) => setTimeout(x, 700)); return res.status(401).json({ error: "Ese correo de Google no tiene acceso al panel del dueño." }); }
+      return res.status(200).json({ ok: true, token: googleSession(), email: ownerMail() });
+    } catch (e) { return res.status(502).json({ error: "No se pudo validar con Google. Probá de nuevo." }); }
+  }
   const ok = ownerOk(b.email, b.password);
   if (ok === "NO_PASSWORD") return res.status(500).json({ error: "Falta configurar MASTER_PASSWORD en Vercel." });
   if (!ok) {

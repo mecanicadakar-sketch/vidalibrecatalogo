@@ -113,11 +113,25 @@ function masterOk(candidate) {
   return crypto.timingSafeEqual(sha(candidate || ""), sha(real));
 }
 // Acceso del dueño: clave maestra y, si está definido OWNER_EMAIL en Vercel, también el correo.
+// También vale una sesión firmada que se entrega al entrar con Google (g1.<vence>.<firma>), solo para OWNER_EMAIL.
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || "515277941926-bcig3kn8uu8p18dfliaoboo8fr9rl44r.apps.googleusercontent.com";
+const ownerMail = () => String(process.env.OWNER_EMAIL || "").trim().toLowerCase();
+const sessSig = (exp) => crypto.createHmac("sha256", String(process.env.MASTER_PASSWORD || "")).update("owner|" + ownerMail() + "|" + exp).digest("hex");
+function googleSession() {
+  const exp = Date.now() + 12 * 3600 * 1000;
+  return "g1." + exp + "." + sessSig(exp);
+}
 function ownerOk(email, candidate) {
   const real = process.env.MASTER_PASSWORD;
   if (!real) return "NO_PASSWORD";
-  const passOk = crypto.timingSafeEqual(sha(candidate || ""), sha(real));
-  const want = String(process.env.OWNER_EMAIL || "").trim().toLowerCase();
+  const c = String(candidate || "");
+  if (c.indexOf("g1.") === 0) {
+    const [, exp, sig] = c.split(".");
+    if (!ownerMail() || !(Number(exp) > Date.now()) || !sig) return false;
+    return crypto.timingSafeEqual(sha(sig), sha(sessSig(exp))) && crypto.timingSafeEqual(sha(String(email || "").trim().toLowerCase()), sha(ownerMail()));
+  }
+  const passOk = crypto.timingSafeEqual(sha(c), sha(real));
+  const want = ownerMail();
   const mailOk = !want || crypto.timingSafeEqual(sha(String(email || "").trim().toLowerCase()), sha(want));
   return passOk && mailOk;
 }
@@ -320,6 +334,6 @@ async function returnStock(slug, applied) {
 }
 
 module.exports = {
-  redis, parse, masterOk, ownerOk, hashPw, checkPw, slugOf, newSlugOk, getShop, verifyShop, verifyAuth, resolveLogin, resolveSlug, slugify, aliasKey, readCatalog, sendError, encText, decText, newCustCode, newShopNum, numKey, PLANS, planOf,
+  redis, parse, masterOk, ownerOk, googleSession, GOOGLE_CLIENT_ID, ownerMail, hashPw, checkPw, slugOf, newSlugOk, getShop, verifyShop, verifyAuth, resolveLogin, resolveSlug, slugify, aliasKey, readCatalog, sendError, encText, decText, newCustCode, newShopNum, numKey, PLANS, planOf,
   KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, stkKey, reserveStock, returnStock, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad, codeNum,
 };
