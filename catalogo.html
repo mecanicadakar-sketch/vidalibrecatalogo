@@ -169,8 +169,8 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.brand img { width: 76px; height: 76px; object-fit: contain; flex: none; display: block; }
-@media (max-width: 380px) { .brand img { width: 64px; height: 64px; } }
+.brand img { height: 96px; width: auto; max-width: 150px; object-fit: contain; flex: none; display: block; }
+@media (max-width: 380px) { .brand img { height: 80px; max-width: 120px; } }
 .brand .mono { width: 48px; height: 48px; flex: none; border-radius: 50%; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; font: 700 1.4rem var(--font-display); }
 .brand .txt { display: flex; flex-direction: column; min-width: 0; }
 .brand h1 { font-family: var(--font-display); font-size: 1.45rem; line-height: 1.1; margin: 0; overflow-wrap: anywhere; }
