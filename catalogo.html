@@ -80,8 +80,13 @@ h1 { font-family: var(--font-display); font-size: 1.25rem; margin: 0; letter-spa
 .list { display: flex; flex-direction: column; gap: 16px; padding-block: 12px 0; }
 .card {
   background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
-  box-shadow: var(--shadow); overflow: hidden; min-width: 0;
+  box-shadow: var(--shadow); overflow: hidden; min-width: 0; position: relative;
 }
+.card.out .gallery img { filter: grayscale(1); opacity: .5; }
+.card.out h2, .card.out .price { color: var(--muted); }
+.soldtag { position: absolute; top: 10px; left: 10px; background: var(--danger); color: #fff; font-weight: 800; font-size: .85rem; letter-spacing: .04em; padding: 5px 12px; border-radius: 999px; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+.stocknote { margin: 0; font-size: .8rem; font-weight: 600; color: var(--offer-fg); }
+.pick .soldmsg { color: var(--danger); font-weight: 700; min-height: 44px; display: flex; align-items: center; }
 .card.on { outline: 2px solid var(--accent); outline-offset: -1px; }
 .gallery { display: grid; gap: 3px; aspect-ratio: 4 / 3; max-width: 100%; background: var(--line); }
 .gallery.g1 { grid-template-columns: 1fr; }
@@ -163,8 +168,9 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .toast { color: var(--accent); font-weight: 600; font-size: .85rem; min-height: 1.2em; margin: 0; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
-.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.brand img { width: 52px; height: 52px; object-fit: contain; flex: none; display: block; }
+.brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.brand img { width: 76px; height: 76px; object-fit: contain; flex: none; display: block; }
+@media (max-width: 380px) { .brand img { width: 64px; height: 64px; } }
 .brand .mono { width: 48px; height: 48px; flex: none; border-radius: 50%; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; font: 700 1.4rem var(--font-display); }
 .brand .txt { display: flex; flex-direction: column; min-width: 0; }
 .brand h1 { font-family: var(--font-display); font-size: 1.45rem; line-height: 1.1; margin: 0; overflow-wrap: anywhere; }
@@ -316,15 +322,18 @@ function cardHtml(p) {
   var gal = '<div class="gallery g' + imgs.length + '">' + imgs.map(function (s, i) { return '<img src="' + esc(s) + '" alt="' + esc(p.name) + ", foto " + (i + 1) + '" loading="lazy">'; }).join("") + "</div>";
   var offer = p.offer ? '<div class="offer">' + esc(p.offer) + "</div>" : '<div class="offer empty">Sin oferta por ahora</div>';
   var old = p.old ? '<span class="old">' + fmt(p.old) + "</span>" : "";
-  return '<article class="card" id="card' + p.id + '">' + gal +
+  var out = !!p.out, left = p.stock != null && p.stock > 0 && p.stock <= 5 ? '<p class="stocknote">¡Quedan ' + p.stock + '!</p>' : "";
+  var pick = out ? '<div class="pick"><span class="soldmsg">Producto agotado</span></div>'
+    : '<div class="pick"><label class="check" for="chk' + p.id + '"><input type="checkbox" id="chk' + p.id + '" data-id="' + p.id + '"> Seleccionar</label>' +
+    '<div class="qty" id="qty' + p.id + '" hidden><button type="button" data-act="minus" data-id="' + p.id + '" aria-label="Quitar uno">−</button><span id="n' + p.id + '">1</span><button type="button" data-act="plus" data-id="' + p.id + '" aria-label="Agregar uno">+</button></div></div>';
+  return '<article class="card' + (out ? " out" : "") + '" id="card' + p.id + '">' + (out ? '<span class="soldtag">AGOTADO</span>' : "") + gal +
     '<div class="body"><h2>' + esc(p.name) + '</h2><p class="desc">' + esc(p.desc) + "</p>" +
     '<div class="priceRow"><span class="price">' + fmt(p.price) + "</span>" + old + "</div>" + offer +
-    '<div class="pick"><label class="check" for="chk' + p.id + '"><input type="checkbox" id="chk' + p.id + '" data-id="' + p.id + '"> Seleccionar</label>' +
-    '<div class="qty" id="qty' + p.id + '" hidden><button type="button" data-act="minus" data-id="' + p.id + '" aria-label="Quitar uno">−</button><span id="n' + p.id + '">1</span><button type="button" data-act="plus" data-id="' + p.id + '" aria-label="Agregar uno">+</button></div></div></div></article>';
+    left + pick + '</div></article>';
 }
 function renderList() {
   document.getElementById("list").innerHTML = D.products.length ? D.products.map(cardHtml).join("") : '<div class="empty-state">Pronto vamos a cargar los productos.</div>';
-  Object.keys(sel).forEach(function (k) { if (!byId(k)) delete sel[k]; });
+  Object.keys(sel).forEach(function (k) { var q = byId(k); if (!q || q.out) delete sel[k]; else if (q.stock != null && sel[k] > q.stock) sel[k] = q.stock; });
   refresh();
 }
 function totals() {
@@ -336,7 +345,7 @@ function refresh() {
   var t = totals();
   D.products.forEach(function (p) {
     var on = !!sel[p.id], c = document.getElementById("card" + p.id);
-    if (!c) return;
+    if (!c || p.out) return;
     c.classList.toggle("on", on);
     document.getElementById("qty" + p.id).hidden = !on;
     document.getElementById("chk" + p.id).checked = on;
@@ -479,6 +488,7 @@ async function submitOrder() {
   } catch (e) {
     toast.textContent = (e && e.message ? e.message : "No se pudo registrar el pedido.") + " Podés enviarlo igual por WhatsApp, sin código.";
     toast.className = "toast bad"; plain.hidden = false; buildSheet();
+    if (/agotó|agotado|solo quedan/i.test(e && e.message || "")) { try { await load(); } catch (e2) {} }
   }
   btn.disabled = false; btn.textContent = "Confirmar pedido (paso 1 de 2)";
 }
@@ -506,7 +516,7 @@ document.addEventListener("click", function (e) {
   var act = b.getAttribute("data-act"), id = b.getAttribute("data-id");
   if (act === "plus" || act === "minus") {
     var q = (sel[id] || 1) + (act === "plus" ? 1 : -1);
-    if (q < 1) delete sel[id]; else sel[id] = Math.min(q, 99);
+    if (q < 1) delete sel[id]; else { var pp = byId(id), cap = pp && pp.stock != null ? pp.stock : 99; sel[id] = Math.min(q, 99, Math.max(1, cap)); }
     refresh();
   } else if (act === "open") {
     document.getElementById("overlay").hidden = false;
