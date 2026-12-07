@@ -79,6 +79,26 @@ async function login(p, mail) {
   catch (e) { pw = ""; em = ""; shops = null; msg = e.message; kind = "bad"; try { sessionStorage.removeItem(KEY); sessionStorage.removeItem(KEYE); } catch (e2) {} }
   render();
 }
+var GCID = "515277941926-bcig3kn8uu8p18dfliaoboo8fr9rl44r.apps.googleusercontent.com", gInit = false;
+function initGoogle() {
+  var box = document.getElementById("gbtn"); if (!box) return;
+  function go() {
+    try {
+      if (!gInit) { google.accounts.id.initialize({ client_id: GCID, callback: onGoogle }); gInit = true; }
+      google.accounts.id.renderButton(box, { theme: "outline", size: "large", text: "signin_with", locale: "es", width: Math.min(300, box.clientWidth || 300) });
+    } catch (e) { box.textContent = ""; }
+  }
+  if (window.google && google.accounts) return go();
+  if (!document.getElementById("gsi")) { var sc = document.createElement("script"); sc.id = "gsi"; sc.src = "https://accounts.google.com/gsi/client"; sc.async = true; sc.onload = function () { initGoogle(); }; document.head.appendChild(sc); }
+}
+async function onGoogle(resp) {
+  try {
+    var r = await fetch("/api/super", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "google", credential: resp.credential }) });
+    var d = null; try { d = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error((d && d.error) || "No se pudo entrar con Google.");
+    await login(d.token, d.email);
+  } catch (e) { msg = e.message; kind = "bad"; render(); }
+}
 function waNumber(t) { var n = digits(t); if (n.charAt(0) === "0") n = "595" + n.slice(1); return n; }
 function shopMsg(s, clave) {
   return "¡Hola! Te compartimos los datos de acceso de *" + s.name + "*:\n\nCatálogo para tus clientes: " + location.origin + "/c/" + (s.link || s.slug) +
@@ -95,8 +115,8 @@ function openWa(phone, text) {
 }
 function render() {
   if (!shops) {
-    app.innerHTML = '<section class="card login"><h1>Panel del dueño</h1><label class="f" for="me">Correo del dueño<input type="email" id="me" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label class="f" for="mp">Clave maestra<input type="password" id="mp" autocomplete="current-password"></label><p class="status bad" role="status">' + esc(msg) + '</p><button class="btn" type="button" data-act="login">Entrar</button></section>';
-    var m = document.getElementById("mp"); if (m) m.focus(); return;
+    app.innerHTML = '<section class="card login"><h1>Panel del dueño</h1><label class="f" for="me">Correo del dueño<input type="email" id="me" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label class="f" for="mp">Clave maestra<input type="password" id="mp" autocomplete="current-password"></label><p class="status bad" role="status">' + esc(msg) + '</p><button class="btn" type="button" data-act="login">Entrar</button><p class="note" style="text-align:center;margin:6px 0 0">o</p><div id="gbtn" style="display:flex;justify-content:center;min-height:44px"></div></section>';
+    var m = document.getElementById("mp"); if (m) m.focus(); initGoogle(); return;
   }
   var h = '<div class="top"><h1>Mis comercios</h1><button class="btn ghost small" type="button" data-act="logout">Salir</button></div>' +
     '<p class="status ' + kind + '" id="st" role="status">' + esc(msg) + "</p>";
@@ -195,7 +215,7 @@ app.addEventListener("click", async function (e) {
       var d4 = await call({ action: "delete", slug: slug }); shops = d4.shops; delFor = ""; say("Comercio eliminado.", "ok");
     }
   } catch (er) {
-    if (er.status === 401) { shops = null; pw = ""; msg = "La clave maestra no es válida."; kind = "bad"; } else { say(er.message, "bad"); }
+    if (er.status === 401) { msg = pw.indexOf("g1.") === 0 ? "La sesión venció. Entrá de nuevo." : "La clave maestra no es válida."; shops = null; pw = ""; kind = "bad"; } else { say(er.message, "bad"); }
   }
   busy = false; render();
 });
