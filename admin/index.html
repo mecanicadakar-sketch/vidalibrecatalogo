@@ -594,8 +594,12 @@ function showAlert(fresh) {
 function updateBadge() {
   var b = document.querySelector('[data-act="tab-ord"]');
   if (b) b.innerHTML = "Pedidos" + (ord.nuevos ? ' <span class="nb">' + ord.nuevos + "</span>" : "");
-  if (!flashTimer) setTitleCount();
+  if (!ord.nuevos || !flashTimer) setTitleCount(); // sin pedidos nuevos se apaga el 🔔 de la pestaña
 }
+// Al volver a la pestaña, el parpadeo del título se apaga (ya viste el aviso).
+function calmTitle() { if (!document.hidden && flashTimer) setTitleCount(); }
+document.addEventListener("visibilitychange", calmTitle);
+window.addEventListener("focus", calmTitle);
 async function refreshOrdersQuiet() {
   try {
     var d = await oapi({ action: "list" });
