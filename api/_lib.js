@@ -61,6 +61,11 @@ async function pgCommand([op, ...a]) {
     const r = await pgQuery("INSERT INTO vl_kv (k, v) VALUES ($1, '1') ON CONFLICT (k) DO UPDATE SET v = ((vl_kv.v)::bigint + 1)::text RETURNING v", [a[0]]);
     return parseInt(r[0].v, 10);
   }
+  if (op === "INCRBY") {
+    const n = parseInt(a[1], 10) || 0;
+    const r = await pgQuery("INSERT INTO vl_kv (k, v) VALUES ($1, $2) ON CONFLICT (k) DO UPDATE SET v = ((vl_kv.v)::bigint + $3::bigint)::text RETURNING v", [a[0], String(n), n]);
+    return parseInt(r[0].v, 10);
+  }
   if (op === "MGET") {
     if (!a.length) return [];
     const r = await pgQuery("SELECT k, v FROM vl_kv WHERE k IN (" + marks(a.length, 1) + ")", a);
@@ -173,6 +178,7 @@ const shopKey = (slug) => "vl:shop:" + slug;
 const logoKey = (slug) => "vl:logo:" + slug;
 const metaKey = (slug) => "vl:" + slug + ":meta";
 const prodKey = (slug, id) => "vl:" + slug + ":p:" + id;
+const stkKey = (slug, id) => "vl:" + slug + ":stk:" + id; // existencias de un producto (solo si controla stock)
 const custKey = (slug, code) => "vl:" + slug + ":cust:" + code;
 const custIdx = (slug, key) => "vl:" + slug + ":cidx:" + key;
 const ordKey = (slug, code) => "vl:" + slug + ":ord:" + code;
@@ -246,13 +252,19 @@ async function readCatalog(slug, shop) {
   let rows = [];
   if (order.length) rows = await redis([["MGET", ...order.map((id) => prodKey(slug, id))]]).then((r) => r[0] || []);
   const products = [];
+  const tracked = order.filter((id, i) => { const p = parse(rows[i]); return p && p.track; });
+  const stk = {};
+  if (tracked.length) {
+    const sr = (await redis([["MGET", ...tracked.map((id) => stkKey(slug, id))]]))[0] || [];
+    tracked.forEach((id, i) => { stk[id] = sr[i] == null ? 0 : Math.max(0, parseInt(sr[i], 10) || 0); });
+  }
   order.forEach((id, i) => {
     const p = parse(rows[i]);
     if (!p) return;
     const n = Array.isArray(p.imgs) ? p.imgs.length : 0;
     const imgs = [];
     for (let k = 0; k < n && k < PLANS[planOf(shop)].maxImgs; k++) imgs.push("/api/img?c=" + slug + "&id=" + id + "&i=" + k + "&v=" + (p.v || 0));
-    products.push({ id, name: p.name || "", desc: p.desc || "", price: p.price || 0, old: p.old || 0, offer: p.offer || "", imgs });
+    products.push({ id, name: p.name || "", desc: p.desc || "", price: p.price || 0, old: p.old || 0, offer: p.offer || "", imgs, stock: p.track ? stk[id] : null, off: !!p.out, out: !!p.out || (!!p.track && stk[id] <= 0) });
   });
   return {
     slug,
@@ -281,7 +293,33 @@ function sendError(res, e) {
   return res.status(500).json({ error: "No se pudo acceder a la base de datos. Revisá los registros (Logs) en Vercel." });
 }
 
+
+// ---- Existencias ----
+// reserveStock descuenta de forma atómica (INCRBY negativo). Si algún producto no alcanza, devuelve lo ya descontado y avisa cuál.
+// lines: [{id, name, qty}] solo de productos que controlan stock. Devuelve {ok:true, applied:[{id,qty}]} o {ok:false, error}.
+async function reserveStock(slug, lines) {
+  const applied = [];
+  for (const l of lines) {
+    const left = (await redis([["INCRBY", stkKey(slug, l.id), -l.qty]]))[0];
+    if (left < 0) {
+      await redis([["INCRBY", stkKey(slug, l.id), l.qty]]);
+      for (const a of applied) await redis([["INCRBY", stkKey(slug, a.id), a.qty]]);
+      const have = Math.max(0, left + l.qty);
+      return { ok: false, error: have <= 0 ? l.name + " se agotó. Sacalo del pedido." : "De " + l.name + " solo quedan " + have + ". Bajá la cantidad." };
+    }
+    applied.push({ id: l.id, qty: l.qty });
+  }
+  return { ok: true, applied };
+}
+// returnStock devuelve existencias solo a los productos que todavía controlan stock (clave existente).
+async function returnStock(slug, applied) {
+  const list = Array.isArray(applied) ? applied : [];
+  if (!list.length) return;
+  const cur = (await redis([["MGET", ...list.map((a) => stkKey(slug, a.id))]]))[0] || [];
+  for (let i = 0; i < list.length; i++) if (cur[i] != null) await redis([["INCRBY", stkKey(slug, list[i].id), list[i].qty]]);
+}
+
 module.exports = {
   redis, parse, masterOk, ownerOk, hashPw, checkPw, slugOf, newSlugOk, getShop, verifyShop, verifyAuth, resolveLogin, resolveSlug, slugify, aliasKey, readCatalog, sendError, encText, decText, newCustCode, newShopNum, numKey, PLANS, planOf,
-  KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad, codeNum,
+  KEY_SHOPS, shopKey, logoKey, metaKey, prodKey, stkKey, reserveStock, returnStock, custKey, custIdx, ordKey, seqKey, ordersSet, custsSet, pad, codeNum,
 };
