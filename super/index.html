@@ -127,6 +127,10 @@ function render() {
   h += '<section class="card"><h2>Nuevo comercio</h2><label class="f" for="nn">Nombre del negocio<input type="text" id="nn" maxlength="60" placeholder="Ej: Vida Libre"></label>' +
     '<label class="f" for="ns">Identificador (va en el enlace)<input type="text" id="ns" autocapitalize="none" maxlength="31" placeholder="vidalibre"></label>' +
     '<label class="f" for="nw">WhatsApp del negocio (opcional)<input type="tel" id="nw" placeholder="595981123456"></label>' +
+    '<label class="f" for="nr">Nombre del responsable (opcional)<input type="text" id="nr" maxlength="80" placeholder="Ej: Juan Pérez"></label>' +
+    '<label class="f" for="nm">Correo electrónico (opcional)<input type="email" id="nm" maxlength="80" autocapitalize="none" placeholder="contacto@empresa.com"></label>' +
+    '<label class="f" for="nu">RUC (opcional)<input type="text" id="nu" maxlength="30" placeholder="80012345-6"></label>' +
+    '<label class="f" for="nd">Domicilio (opcional)<input type="text" id="nd" maxlength="120" placeholder="Calle, barrio, ciudad"></label>' +
     '<label class="f" for="npl">Plan<select id="npl">' + planOpts("gratis") + "</select></label>" +
     '<label class="f" for="np">Clave inicial<input type="text" id="np" value="' + genPass() + '"></label>' +
     '<button class="btn" type="button" data-act="create">Crear comercio</button></section>';
@@ -139,9 +143,11 @@ function render() {
       '<p class="note">Identificador: <b>' + esc(s.slug) + "</b></p>" +
       (shown[s.slug] ? '<p class="clave">Usuario: <b>' + esc(s.num || s.slug) + "</b> · Clave de acceso: " + (s.pw ? "<b>" + esc(s.pw) + "</b>" : '<b>la cambió el gerente (no se puede ver)</b>') + "</p>" + (s.pw ? "" : '<p class="note">Si la olvidó, tocá Cambiar clave y generás una nueva.</p>') : "") +
       '<p class="note">Catálogo: <a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(url) + "</a></p>" +
-      '<p class="note">WhatsApp: ' + (s.admin ? "+" + esc(s.admin) : "sin cargar") + "</p>";
+      '<p class="note">WhatsApp: ' + (s.admin ? "+" + esc(s.admin) : "sin cargar") + "</p>" +
+      '<p class="note">Responsable: ' + (s.resp ? esc(s.resp) : "sin cargar") + " · Correo: " + (s.email ? esc(s.email) : "sin cargar") + "</p>" +
+      '<p class="note">RUC: ' + (s.ruc ? esc(s.ruc) : "sin cargar") + " · Domicilio: " + (s.dir ? esc(s.dir) : "sin cargar") + "</p>";
     if (editing === s.slug) {
-      h += '<label class="f" for="en">Nombre<input type="text" id="en" maxlength="60" value="' + esc(s.name) + '"></label><label class="f" for="ew">WhatsApp<input type="tel" id="ew" value="' + esc(s.admin) + '"></label><label class="f" for="epl">Plan<select id="epl">' + planOpts(s.plan) + "</select></label>" +
+      h += '<label class="f" for="en">Nombre<input type="text" id="en" maxlength="60" value="' + esc(s.name) + '"></label><label class="f" for="ew">WhatsApp<input type="tel" id="ew" value="' + esc(s.admin) + '"></label><label class="f" for="er">Nombre del responsable<input type="text" id="er" maxlength="80" value="' + esc(s.resp) + '"></label><label class="f" for="ee">Correo electrónico<input type="email" id="ee" maxlength="80" autocapitalize="none" value="' + esc(s.email) + '"></label><label class="f" for="eu">RUC<input type="text" id="eu" maxlength="30" value="' + esc(s.ruc) + '"></label><label class="f" for="ed">Domicilio<input type="text" id="ed" maxlength="120" value="' + esc(s.dir) + '"></label><label class="f" for="epl">Plan<select id="epl">' + planOpts(s.plan) + "</select></label>" +
         '<div class="row"><button class="btn small" type="button" data-act="saveedit" data-slug="' + esc(s.slug) + '">Guardar</button><button class="btn ghost small" type="button" data-act="canceledit">Cancelar</button></div>';
     } else if (resetFor === s.slug) {
       h += '<label class="f" for="rp">Clave nueva<input type="text" id="rp" value="' + genPass() + '"></label><div class="row"><button class="btn small" type="button" data-act="doreset" data-slug="' + esc(s.slug) + '">Cambiar clave</button><button class="btn ghost small" type="button" data-act="cancelreset">Cancelar</button></div>';
@@ -199,13 +205,13 @@ app.addEventListener("click", async function (e) {
     busy = true;
     if (act === "create") {
       var name = document.getElementById("nn").value, sl = document.getElementById("ns").value, p = document.getElementById("np").value, w = document.getElementById("nw").value;
-      var d = await call({ action: "create", name: name, slug: sl, newPassword: p, admin: digits(w), plan: document.getElementById("npl").value });
+      var d = await call({ action: "create", name: name, slug: sl, newPassword: p, admin: digits(w), plan: document.getElementById("npl").value, resp: document.getElementById("nr").value, email_shop: document.getElementById("nm").value, ruc: document.getElementById("nu").value, dir: document.getElementById("nd").value });
       shops = d.shops; var made = (d.shops.filter(function (x) { return x.slug === sl.trim().toLowerCase(); })[0] || {});
       cred = "Negocio: " + name.trim() + "\nCatálogo para clientes: " + location.origin + "/c/" + sl.trim().toLowerCase() + "\nPanel del gerente: " + location.origin + "/admin\nUsuario (N.º de comercio): " + (made.num || "") + "\nClave: " + p;
       credInfo = { slug: sl.trim().toLowerCase(), pw: p }; waLink = "";
       say("Comercio creado.", "ok");
     } else if (act === "saveedit") {
-      var d2 = await call({ action: "update", slug: slug, name: document.getElementById("en").value, admin: digits(document.getElementById("ew").value), plan: document.getElementById("epl").value }); shops = d2.shops; editing = ""; say("Cambios guardados.", "ok");
+      var d2 = await call({ action: "update", slug: slug, name: document.getElementById("en").value, admin: digits(document.getElementById("ew").value), plan: document.getElementById("epl").value, resp: document.getElementById("er").value, email_shop: document.getElementById("ee").value, ruc: document.getElementById("eu").value, dir: document.getElementById("ed").value }); shops = d2.shops; editing = ""; say("Cambios guardados.", "ok");
     } else if (act === "doreset") {
       var np = document.getElementById("rp").value, d3 = await call({ action: "reset", slug: slug, newPassword: np }); shops = d3.shops; resetFor = "";
       credInfo = { slug: slug, pw: np }; waLink = "";
