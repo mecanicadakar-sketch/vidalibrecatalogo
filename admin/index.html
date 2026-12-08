@@ -109,7 +109,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--orange,#f26200);outli
 <script>
 var app = document.getElementById("app");
 var PW_KEY = "vl-admin-pw", SLUG_KEY = "vl-admin-slug";
-var tab = "cat", ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {}, pins: {}, created: null }, openOrder = "", q = "", lastSlug = "", slug = "", pw = "", cfg = null, dirty = false, busy = false, msg = "", msgKind = "", confirmId = null, loginErr = "", loading = false, rcpt = "";
+var prodOpen = false, tab = "cat", ord = { loaded: false, loading: false, err: "", orders: [], customers: [], totals: {}, pins: {}, created: null }, openOrder = "", q = "", lastSlug = "", slug = "", pw = "", cfg = null, dirty = false, busy = false, msg = "", msgKind = "", confirmId = null, loginErr = "", loading = false, rcpt = "";
 var sendMsg = "", sendEdited = false;
 var SEP = "\u001f", me = null, staffMode = false, staffUser = "", stf = { loaded: false, loading: false, err: "", list: [], max: 0, planName: "", created: null, editing: "", delFor: "", pins: {}, msg: "" };
 function isMgr() { return !me; }
@@ -412,16 +412,20 @@ function tabsHtml() {
   if (can("fac")) t.push(["fac", "Facturado"]);
   if (me) { t.push(["send", "Enviar catálogo"]); t.push(["mis", "Mis ventas"]); }
   if (isMgr()) t.push(["staff", "Personal"]);
+  if (isMgr()) t.push(["cfg", "⚙ Configuración"]);
   return '<div class="tabs">' + t.map(function (x) { return '<button type="button" data-act="tab-' + x[0] + '" class="' + (tab === x[0] ? "cur" : "") + '">' + x[1] + "</button>"; }).join("") + "</div>";
 }
 function appHtml() {
   return '<div class="top">' + brandHtml(me ? "Personal: " + esc(me.name) : cfg && cfg.num ? "Código Empresa: " + esc(cfg.num) : "Administrador") + '<div class="row">' + (alertsAvailable() && Notification.permission === "default" && can("ped") ? '<button class="btn ghost small" type="button" data-act="avisos">🔔 Activar avisos</button>' : "") + '<button class="btn ghost small" type="button" data-act="logout">Salir</button></div></div>' +
     tabsHtml() +
-    (tab === "cat" ? catHtml() : tab === "fac" ? facHtml() : tab === "send" ? sendTab() : tab === "mis" ? salesHtml() : tab === "staff" ? staffHtml() : ordersHtml(tab));
+    (tab === "cat" ? catHtml() : tab === "cfg" ? cfgHtml() : tab === "fac" ? facHtml() : tab === "send" ? sendTab() : tab === "mis" ? salesHtml() : tab === "staff" ? staffHtml() : ordersHtml(tab));
 }
-function catHtml() {
-  var h = '<div class="savebar"><div class="row1"><strong>Mi catálogo</strong><button class="btn small" type="button" id="saveBtn" data-act="save">Guardar y publicar</button></div><p class="status" id="status" role="status"></p></div>';
-  if (isMgr()) h +=
+function saveBar() {
+  return '<div class="savebar"><div class="row1"><strong>' + (tab === "cfg" ? "Configuración" : "Mi catálogo") + '</strong><button class="btn small" type="button" id="saveBtn" data-act="save">Guardar y publicar</button></div><p class="status" id="status" role="status"></p></div>';
+}
+function cfgHtml() {
+  var h = saveBar();
+  h +=
     '<section class="card"><h2>Mi negocio</h2>' +
     '<label class="f" for="bname">Nombre del negocio<input type="text" id="bname" data-cfg="name" maxlength="60" value="' + esc(cfg.name) + '"></label>' +
     '<div class="f">Logo<div class="logoRow"><div class="logoPrev">' + logoPrev() + '</div><label class="btn ghost small addfile" for="logoFile">Cambiar logo<input type="file" accept="image/*" id="logoFile"></label>' + ((cfg.logo && !cfg.removeLogo) || cfg.logoData ? '<button class="btn ghost small" type="button" data-act="rmlogo">Quitar logo</button>' : "") + '</div></div>' +
@@ -439,12 +443,19 @@ function catHtml() {
     '<div class="two"><label class="f" for="cur">Moneda<input type="text" id="cur" data-cfg="currency" maxlength="8" value="' + esc(cfg.currency) + '" placeholder="Gs."></label>' +
     '<label class="f" for="ot">Título del pedido<input type="text" id="ot" data-cfg="orderTitle" maxlength="40" value="' + esc(cfg.orderTitle) + '" placeholder="Nuevo pedido"></label></div>' +
     '<label class="check" for="bill"><input type="checkbox" id="bill" data-cfg="billing"' + (cfg.billing ? " checked" : "") + '> Pedir datos para la factura (nombre y RUC o C.I.)</label></section>';
-  h +=
-
-    cfg.products.map(function (p, i) { return editorCard(p, i, cfg.products.length); }).join("") +
+  return h;
+}
+function catHtml() {
+  var h = saveBar();
+  if (isMgr()) h += sendSection(); // lo primero: enviar el catálogo sin bajar por toda la lista
+  var open = me ? true : prodOpen;
+  var n = cfg.products.length, plan = esc(cfg.planName) + ": " + n + " de " + (cfg.max >= 1000 ? "ilimitados" : cfg.max) + " artículos.";
+  if (!open) return h + '<section class="card"><h2>Mis productos</h2><p class="note">' + plan + '</p><button class="btn" type="button" data-act="prodtoggle">Mostrar y editar productos (' + n + ')</button></section>';
+  h += '<section class="card"><div class="row1" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">Mis productos (' + n + ')</h2>' + (me ? "" : '<button class="btn ghost small" type="button" data-act="prodtoggle">Ocultar</button>') + '</div></section>';
+  h += cfg.products.map(function (p, i) { return editorCard(p, i, cfg.products.length); }).join("") +
     (cfg.products.length >= cfg.max ? '<p class="status warn" role="status">' + esc(cfg.planName) + ": llegaste al límite de " + cfg.max + ' artículos. Para cargar más, pedí un plan mayor.</p>' : '<p class="note">' + esc(cfg.planName) + ": " + cfg.products.length + " de " + (cfg.max >= 1000 ? "ilimitados" : cfg.max) + " artículos.</p>") +
     (me ? '<p class="note">Podés editar los datos y las fotos de los productos. Agregar o eliminar productos lo hace el gerente.</p>' : '<button class="btn" type="button" data-act="add"' + (cfg.products.length >= cfg.max ? " disabled" : "") + ">+ Agregar producto</button>");
-  if (isMgr()) h += sendSection();
+
   return h;
 }
 function sendSection() {
@@ -474,7 +485,7 @@ function render() {
   if (loading) { app.innerHTML = '<section class="card login">' + brandHtml("Administrador") + '<p class="note">Cargando…</p></section>'; return; }
   if (!cfg) { app.innerHTML = loginHtml(); var el = document.getElementById("pw"); if (el) el.focus(); return; }
   app.innerHTML = appHtml();
-  if (tab === "cat") { updateBar(); updateSend(); } else if (tab === "send") updateSend();
+  if (tab === "cat" || tab === "cfg") { updateBar(); if (tab === "cat") updateSend(); } else if (tab === "send") updateSend();
 }
 async function loadOrders() {
   ord.loading = true; ord.err = ""; render();
@@ -949,6 +960,8 @@ document.addEventListener("click", function (e) {
   var b = e.target.closest("[data-act]"); if (!b) return;
   var act = b.getAttribute("data-act"), pid = b.getAttribute("data-pid");
   if (act === "tab-cat") { tab = "cat"; render(); return; }
+  if (act === "tab-cfg") { tab = "cfg"; render(); return; }
+  if (act === "prodtoggle") { prodOpen = !prodOpen; render(); return; }
   if (act === "tab-send") { tab = "send"; if (!ord.loaded) loadOrders(); else render(); return; }
   if (act === "tab-staff") { tab = "staff"; if (!stf.loaded) loadStaff(); else render(); return; }
   if (act === "tab-mis") { tab = "mis"; loadSales(); return; }
