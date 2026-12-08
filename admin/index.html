@@ -199,7 +199,7 @@ function editorCard(p, i, n) {
     '<label class="check" for="x' + p.id + '"><input type="checkbox" id="x' + p.id + '" data-field="out" data-pid="' + p.id + '"' + (p.out ? " checked" : "") + '> Marcar como agotado</label></div>' +
     '<p class="note" style="margin:-4px 0 4px">Con stock, se descuenta solo en cada pedido y se marca agotado al llegar a 0. Dejalo vacío si no querés controlar la cantidad.</p>' +
     '<label class="f" for="f' + p.id + '">Oferta o descuento (opcional)<input type="text" id="f' + p.id + '" data-field="offer" data-pid="' + p.id + '" value="' + esc(p.offer) + '" placeholder="Ej: 2x1 hasta el domingo"></label>' +
-    '<div><p class="note" style="margin-bottom:6px">Fotos (hasta ' + cfg.maxImgs + ')</p><div class="thumbs">' + thumbs + "</div></div>" + add + del + "</article>";
+    '<div><p class="note" style="margin-bottom:6px">Fotos (hasta ' + cfg.maxImgs + ')</p><p class="note" style="margin:0 0 6px">Podés subir fotos de cualquier tamaño (JPG, PNG o WEBP): se reducen solas a 600 px de lado y unos 60 KB.</p><div class="thumbs">' + thumbs + "</div></div>" + add + del + "</article>";
 }
 function logoPrev() {
   var l = cfg.logoData ? cfg.logoData : (cfg.removeLogo ? "" : cfg.logo);
@@ -454,7 +454,21 @@ function sendSection() {
     '<label class="f" for="smsg">Mensaje<textarea id="smsg" rows="3" data-cfg="sendMsg">' + esc(sendMsg) + "</textarea></label>" +
     '<a class="btn" id="sendcat" data-act="sendcat" href="#" target="_blank" rel="noopener">Enviar catálogo</a>' +
     '<p class="status" id="sstatus" role="status"></p>' +
-    '<a class="btn ghost" href="' + esc(catalogUrl().split("?")[0]) + '" target="_blank" rel="noopener">Ver el catálogo como cliente</a></section>';
+    '<a class="btn ghost" href="' + esc(catalogUrl().split("?")[0]) + '" target="_blank" rel="noopener">Ver el catálogo como cliente</a></section>' + portalSection();
+}
+// Enlace del portal donde cada cliente ve sus pedidos (usa su código y su clave).
+function portalUrl() { return location.origin + "/cliente"; }
+function portalMsg() { return "¡Hola! Entrá a este enlace para ver el estado de tus pedidos:\n" + portalUrl() + "\n\nComercio: " + ((cfg && cfg.link) || slug) + "\nUsuario: tu código de cliente\nClave: la que te dimos"; }
+function portalWa() {
+  var n = digits(rcpt); if (n.charAt(0) === "0") n = "595" + n.slice(1);
+  return "https://wa.me/" + (n.length >= 9 && n.length <= 15 ? n : "") + "?text=" + encodeURIComponent(portalMsg());
+}
+function portalSection() {
+  return '<section class="card"><h2>Portal para tus clientes</h2><p class="note">Enlace para que tus clientes vean sus pedidos: <b>' + esc(portalUrl()) + '</b></p>' +
+    '<div class="row"><button class="btn ghost" type="button" data-act="copyportal">Copiar enlace</button>' +
+    '<a class="btn" id="sendportal" href="' + esc(portalWa()) + '" target="_blank" rel="noopener">Enviar por WhatsApp</a></div>' +
+    '<p class="note">Usa el WhatsApp del destinatario de arriba; si está vacío, elegís el contacto en WhatsApp.</p>' +
+    '<p class="status" id="pstatus" role="status"></p></section>';
 }
 function render() {
   if (loading) { app.innerHTML = '<section class="card login">' + brandHtml("Administrador") + '<p class="note">Cargando…</p></section>'; return; }
@@ -893,7 +907,7 @@ function sendLink() {
   if (n.length < 9 || n.length > 15) return { err: "Escribí el WhatsApp del destinatario con código de país, por ejemplo 595981123456." };
   return { href: "https://wa.me/" + n + "?text=" + encodeURIComponent(sendMsg.trim() + "\n\n" + catalogUrl()) };
 }
-function updateSend() { var el = document.getElementById("sendcat"); if (el) el.setAttribute("href", sendLink().href || "#"); }
+function updateSend() { var el = document.getElementById("sendcat"); if (el) el.setAttribute("href", sendLink().href || "#"); var pl = document.getElementById("sendportal"); if (pl) pl.setAttribute("href", portalWa()); }
 
 app.addEventListener("input", function (e) {
   if (e.target.id === "q") { q = e.target.value; var r = document.getElementById("res"); if (r) r.innerHTML = tab === "ord" ? ordList() : custList(); return; }
@@ -1009,6 +1023,9 @@ document.addEventListener("click", function (e) {
     if (i > -1 && j > -1 && j < cfg.products.length) { var t = cfg.products[i]; cfg.products[i] = cfg.products[j]; cfg.products[j] = t; dirty = true; msg = ""; msgKind = ""; render(); }
   } else if (act === "rmimg") {
     var pr = byId(pid); if (pr) { pr.imgs.splice(+b.getAttribute("data-i"), 1); dirty = true; msg = ""; msgKind = ""; render(); }
+  } else if (act === "copyportal") {
+    var ps = document.getElementById("pstatus");
+    (navigator.clipboard ? navigator.clipboard.writeText(portalUrl()) : Promise.reject()).then(function () { ps.textContent = "Enlace copiado."; ps.className = "status ok"; }, function () { ps.textContent = "No se pudo copiar. Copialo de arriba."; ps.className = "status bad"; });
   } else if (act === "sendcat") {
     var r = sendLink(), st = document.getElementById("sstatus");
     if (r.err) { e.preventDefault(); st.textContent = r.err; st.className = "status bad"; }
