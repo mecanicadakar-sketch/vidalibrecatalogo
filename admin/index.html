@@ -133,9 +133,10 @@ async function api(path, opts) {
   return body;
 }
 function takeCatalog(d) {
+  var prevCfg = cfg;
   cfg = {
     name: d.name || "", color: d.color || "#0f7a52", admin: digits(d.admin), logo: d.logo || "", logoData: "", removeLogo: false,
-    subtitle: d.subtitle || "Catálogo", welcome: d.welcome || "", currency: d.currency || "Gs.", orderTitle: d.orderTitle || "Nuevo pedido", billing: d.billing !== false, newPassword: "", planName: d.planName || "", num: d.num || "", seq: d.seq || 0, link: d.link || "", ruc: d.ruc || "", dir: d.dir || "", tel: d.tel || "", max: d.maxProducts || 1000, maxImgs: d.maxImgs || 3, portal: d.portal !== false,
+    subtitle: d.subtitle || "Catálogo", welcome: d.welcome || "", currency: d.currency || "Gs.", orderTitle: d.orderTitle || "Nuevo pedido", billing: d.billing !== false, newPassword: "", planName: d.planName || "", num: d.num || "", seq: d.seq || 0, link: d.link || "", ruc: d.ruc || "", dir: d.dir || "", tel: d.tel || "", email: prevCfg ? prevCfg.email : "", resp: prevCfg ? prevCfg.resp : "", max: d.maxProducts || 1000, maxImgs: d.maxImgs || 3, portal: d.portal !== false,
     products: (d.products || []).map(function (p) {
       return { id: p.id, name: p.name || "", desc: p.desc || "", price: p.price || 0, old: p.old || 0, offer: p.offer || "", imgs: (p.imgs || []).filter(okImg).slice(0, d.maxImgs || 3), stock: p.stock == null ? "" : String(p.stock), stock0: p.stock == null ? "" : String(p.stock), out: !!p.off };
     })
@@ -150,6 +151,7 @@ async function enter(shopSlug, password) {
     if (me) { var ix = password.indexOf(SEP); staffUser = ix > 0 ? password.slice(0, ix) : ""; } try { sessionStorage.setItem(PW_KEY, pw); sessionStorage.setItem(SLUG_KEY, lg.num || shopSlug); localStorage.setItem(SLUG_KEY, lg.num || shopSlug); } catch (e) {}
     loading = true; render();
     takeCatalog(await api("/api/catalog?c=" + encodeURIComponent(slug), { cache: "no-store" }));
+    if (lg.company) { cfg.email = lg.company.email || ""; cfg.resp = lg.company.resp || ""; }
     sendEdited = false; sendMsg = defaultMsg(); tab = firstTab();
     loading = false; dirty = false; msg = ""; msgKind = ""; render();
     if (!ord.loaded) loadOrders();
@@ -433,7 +435,10 @@ function cfgHtml() {
     '<label class="f" for="admin">WhatsApp que recibe los pedidos<input type="tel" id="admin" data-cfg="admin" value="' + esc(cfg.admin) + '"></label>' +
     '<p class="note" id="adminHint">Los pedidos llegan a +' + esc(digits(cfg.admin)) + ". Usá el código de país, por ejemplo 595.</p>" +
     '<label class="f" for="npw">Cambiar mi clave (opcional)<input type="password" id="npw" data-cfg="newPassword" autocomplete="new-password" placeholder="Mínimo 6 caracteres" value="' + esc(cfg.newPassword) + '"></label></section>' +
-    '<section class="card"><h2>Datos de la empresa para el ticket</h2><p class="note">Aparecen arriba del ticket que le mandás al cliente al facturar.</p>' +
+    '<section class="card"><h2>Datos de la empresa</h2><p class="note">RUC, dirección y teléfono aparecen arriba del ticket que le mandás al cliente al facturar. El nombre del responsable y el correo son solo para tu registro.</p>' +
+    '<label class="f" for="bresp">Nombre del responsable<input type="text" id="bresp" data-cfg="resp" maxlength="80" value="' + esc(cfg.resp) + '" placeholder="Ej: Juan Pérez"></label>' +
+    '<label class="f" for="bmail">Correo electrónico<input type="email" id="bmail" data-cfg="email" maxlength="80" value="' + esc(cfg.email) + '" autocapitalize="none" placeholder="Ej: contacto@miempresa.com"></label>' +
+    '' +
     '<label class="f" for="bruc">RUC de la empresa<input type="text" id="bruc" data-cfg="ruc" maxlength="30" value="' + esc(cfg.ruc) + '" placeholder="Ej: 80012345-6"></label>' +
     '<label class="f" for="bdir">Dirección<input type="text" id="bdir" data-cfg="dir" maxlength="120" value="' + esc(cfg.dir) + '" placeholder="Ej: Av. Mcal. López 123, Encarnación"></label>' +
     '<label class="f" for="btel">Teléfono<input type="tel" id="btel" data-cfg="tel" maxlength="30" value="' + esc(cfg.tel) + '" placeholder="Ej: 0981 123 456"></label></section>' +
@@ -687,7 +692,7 @@ async function save() {
   if (err) { msg = err; msgKind = "bad"; updateBar(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
   busy = true; msg = "Publicando…"; msgKind = ""; updateBar();
   try {
-    var d = await api("/api/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, settings: { name: cfg.name, color: cfg.color, admin: cfg.admin, subtitle: cfg.subtitle, welcome: cfg.welcome, currency: cfg.currency, orderTitle: cfg.orderTitle, billing: cfg.billing, ruc: cfg.ruc, dir: cfg.dir, tel: cfg.tel, newPassword: cfg.newPassword, logo: cfg.logoData || undefined, removeLogo: cfg.removeLogo && !cfg.logoData }, products: cfg.products }) });
+    var d = await api("/api/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, password: pw, settings: { name: cfg.name, color: cfg.color, admin: cfg.admin, subtitle: cfg.subtitle, welcome: cfg.welcome, currency: cfg.currency, orderTitle: cfg.orderTitle, billing: cfg.billing, ruc: cfg.ruc, dir: cfg.dir, tel: cfg.tel, email: cfg.email, resp: cfg.resp, newPassword: cfg.newPassword, logo: cfg.logoData || undefined, removeLogo: cfg.removeLogo && !cfg.logoData }, products: cfg.products }) });
     if (cfg.newPassword) { pw = cfg.newPassword; try { sessionStorage.setItem(PW_KEY, pw); } catch (e3) {} }
     takeCatalog(d); dirty = false; busy = false; msg = "Publicado. Los clientes ya ven los cambios."; msgKind = "ok"; render();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -936,7 +941,7 @@ app.addEventListener("input", function (e) {
     cfg.admin = t.value; markDirty();
     var h = document.getElementById("adminHint"); if (h) h.textContent = "Los pedidos llegan a +" + digits(t.value) + ". Usá el código de país, por ejemplo 595.";
   } else if (c === "billing") { cfg.billing = t.checked; markDirty(); }
-  else if (c === "name" || c === "color" || c === "subtitle" || c === "welcome" || c === "currency" || c === "orderTitle" || c === "newPassword" || c === "ruc" || c === "dir" || c === "tel") {
+  else if (c === "name" || c === "color" || c === "subtitle" || c === "welcome" || c === "currency" || c === "orderTitle" || c === "newPassword" || c === "ruc" || c === "dir" || c === "tel" || c === "email" || c === "resp") {
     cfg[c] = t.value; markDirty(); if (c === "name") syncMsg();
   } else if (c === "cpick") {
     var cu = ord.customers.filter(function (x) { return x.code === t.value; })[0];
