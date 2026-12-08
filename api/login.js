@@ -17,7 +17,7 @@ module.exports = async (req, res) => {
       num = await newShopNum();
       await redis([["SET", numKey(num), slug], ["SET", "vl:shop:" + slug, JSON.stringify({ ...shop, num })]]);
     }
-    return res.status(200).json({ ok: true, slug, num, role: staff ? "staff" : "manager", me: staff ? { id: staff.id, name: staff.name, perms: staff.perms || {} } : null });
+    return res.status(200).json({ ok: true, slug, num, role: staff ? "staff" : "manager", me: staff ? { id: staff.id, name: staff.name, perms: staff.perms || {} } : null, company: staff ? null : { email: shop.email || "", resp: shop.resp || "" } });
   } catch (e) {
     return sendError(res, e);
   }

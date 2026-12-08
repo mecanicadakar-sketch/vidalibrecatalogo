@@ -22,7 +22,7 @@ module.exports = async (req, res) => {
 
     // Datos del negocio
     // El personal solo cambia productos: los datos del negocio, el logo y las claves quedan como están.
-    const s = staff ? { name: shop.name, color: shop.color, admin: shop.admin, subtitle: shop.subtitle, welcome: shop.welcome, currency: shop.currency, orderTitle: shop.orderTitle, billing: shop.billing, ruc: shop.ruc, dir: shop.dir, tel: shop.tel }
+    const s = staff ? { name: shop.name, color: shop.color, admin: shop.admin, subtitle: shop.subtitle, welcome: shop.welcome, currency: shop.currency, orderTitle: shop.orderTitle, billing: shop.billing, ruc: shop.ruc, dir: shop.dir, tel: shop.tel, email: shop.email, resp: shop.resp }
       : body.settings && typeof body.settings === "object" ? body.settings : {};
     const next = Object.assign({}, shop);
     const name = str(s.name, 60).trim();
@@ -54,6 +54,7 @@ module.exports = async (req, res) => {
     next.orderTitle = str(s.orderTitle, 40).trim() || "Nuevo pedido";
     next.billing = s.billing !== false;
     next.ruc = str(s.ruc, 30).trim(); next.dir = str(s.dir, 120).trim(); next.tel = str(s.tel, 30).trim();
+    next.email = str(s.email, 80).trim(); next.resp = str(s.resp, 80).trim();
     if (s.newPassword) {
       if (String(s.newPassword).length < 6) return res.status(400).json({ error: "La clave nueva debe tener al menos 6 caracteres." });
       next.pw = hashPw(s.newPassword); delete next.pwEnc;

@@ -39,7 +39,7 @@ module.exports = async (req, res) => {
       if (exists || aliasTaken) return res.status(409).json({ error: "Ya existe un negocio con ese identificador." });
       const admin = String(b.admin || "").replace(/\D/g, "");
       const num = await newShopNum();
-      const shop = { name, num, plan: PLANS[b.plan] ? b.plan : "gratis", color: "#0f7a52", admin: admin.length >= 9 && admin.length <= 15 ? admin : "", hasLogo: false, lv: 0, pw: hashPw(pass), pwEnc: encText(pass), created: Date.now() };
+      const shop = { name, num, plan: PLANS[b.plan] ? b.plan : "gratis", color: "#0f7a52", admin: admin.length >= 9 && admin.length <= 15 ? admin : "", hasLogo: false, lv: 0, pw: hashPw(pass), pwEnc: encText(pass), created: Date.now(), ...companyFields(b) };
       await redis([["SET", shopKey(slug), JSON.stringify(shop)], ["SADD", KEY_SHOPS, slug], ["SET", numKey(num), slug]]);
       return res.status(200).json({ shops: await listShops() });
     }
@@ -61,6 +61,7 @@ module.exports = async (req, res) => {
       shop.name = name;
       if (PLANS[b.plan]) shop.plan = b.plan;
       if (admin.length >= 9 && admin.length <= 15) shop.admin = admin;
+      Object.assign(shop, companyFields(b));
       await redis([["SET", shopKey(slug), JSON.stringify(shop)]]);
       return res.status(200).json({ shops: await listShops() });
     }
@@ -98,6 +99,9 @@ async function passTaken(pass, exceptSlug) {
   return rows.map(parse).some((s) => s && (s.pwEnc ? decText(s.pwEnc) === pass : checkPw(pass, s.pw)) );
 }
 
+// Datos de la empresa que carga el dueño (los mismos que el gerente ve en Configuración).
+const clip = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
+function companyFields(b) { return { ruc: clip(b.ruc, 30), dir: clip(b.dir, 120), email: clip(b.email_shop, 80), resp: clip(b.resp, 80) }; }
 async function listShops() {
   const [slugs] = await redis([["SMEMBERS", KEY_SHOPS]]);
   const list = (slugs || []).slice().sort();
@@ -112,7 +116,7 @@ async function listShops() {
       s.num = await newShopNum();
       await redis([["SET", shopKey(slug), JSON.stringify(s)], ["SET", numKey(s.num), slug]]);
     }
-    if (s) out.push({ slug, link: s.link || slug, pw: decText(s.pwEnc), hasPw: !!s.pwEnc, num: s.num || "", plan: planOf(s), name: s.name || slug, admin: s.admin || "", color: s.color || "", hasLogo: !!s.hasLogo, created: s.created || 0 });
+    if (s) out.push({ slug, link: s.link || slug, pw: decText(s.pwEnc), hasPw: !!s.pwEnc, num: s.num || "", plan: planOf(s), name: s.name || slug, admin: s.admin || "", color: s.color || "", hasLogo: !!s.hasLogo, created: s.created || 0, ruc: s.ruc || "", dir: s.dir || "", email: s.email || "", resp: s.resp || "" });
   }
   return out;
 }
