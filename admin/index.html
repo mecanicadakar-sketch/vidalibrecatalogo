@@ -69,6 +69,12 @@ textarea { resize: vertical; }
   padding: 12px 18px; font: 600 .95rem var(--font-body); cursor: pointer; min-height: 46px; text-decoration: none; }
 .btn.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
 .btn.danger { color: var(--danger); }
+.btn.prod { background: var(--orange); color: #fff; }
+.prodhead { background: #fff1e6; border-color: var(--orange); }
+.prodhead h2 { color: #b34700; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .prodhead { background: #3a2412; } :root:not([data-theme="light"]) .prodhead h2 { color: #ffb27a; } }
+:root[data-theme="dark"] .prodhead { background: #3a2412; }
+:root[data-theme="dark"] .prodhead h2 { color: #ffb27a; }
 .btn.small { min-height: 38px; padding: 8px 12px; font-size: .85rem; }
 .btn[disabled] { opacity: .5; cursor: default; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, label:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -455,8 +461,8 @@ function catHtml() {
   if (isMgr()) h += sendSection(); // lo primero: enviar el catálogo sin bajar por toda la lista
   var open = me ? true : prodOpen;
   var n = cfg.products.length, plan = esc(cfg.planName) + ": " + n + " de " + (cfg.max >= 1000 ? "ilimitados" : cfg.max) + " artículos.";
-  if (!open) return h + '<section class="card"><h2>Mis productos</h2><p class="note">' + plan + '</p><button class="btn" type="button" data-act="prodtoggle">Mostrar y editar productos (' + n + ')</button></section>';
-  h += '<section class="card"><div class="row1" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">Mis productos (' + n + ')</h2>' + (me ? "" : '<button class="btn ghost small" type="button" data-act="prodtoggle">Ocultar</button>') + '</div></section>';
+  if (!open) return h + '<section class="card"><h2>Mis productos</h2><p class="note">' + plan + '</p><button class="btn prod" type="button" data-act="prodtoggle">Mostrar y editar productos (' + n + ')</button></section>';
+  h += '<section class="card prodhead"><div class="row1" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">Mis productos (' + n + ')</h2>' + (me ? "" : '<button class="btn prod small" type="button" data-act="prodtoggle">Ocultar productos</button>') + '</div></section>';
   h += cfg.products.map(function (p, i) { return editorCard(p, i, cfg.products.length); }).join("") +
     (cfg.products.length >= cfg.max ? '<p class="status warn" role="status">' + esc(cfg.planName) + ": llegaste al límite de " + cfg.max + ' artículos. Para cargar más, pedí un plan mayor.</p>' : '<p class="note">' + esc(cfg.planName) + ": " + cfg.products.length + " de " + (cfg.max >= 1000 ? "ilimitados" : cfg.max) + " artículos.</p>") +
     (me ? '<p class="note">Podés editar los datos y las fotos de los productos. Agregar o eliminar productos lo hace el gerente.</p>' : '<button class="btn" type="button" data-act="add"' + (cfg.products.length >= cfg.max ? " disabled" : "") + ">+ Agregar producto</button>");
